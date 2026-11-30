@@ -212,6 +212,9 @@ def run_diarize_transcribe(cache: CacheStore, kwargs: dict) -> list[dict]:
 
 
 def run_tts(cache: CacheStore, kwargs: dict) -> list[dict]:
+    import time
+
+    from groovy.executor.generate_log import GenerateLogReport, probe_hardware
     from groovy.nodes.ai.model_params import optional_seed, seed_param
 
     text = str(kwargs.get("transcript") or kwargs.get("text") or "Hello from GroovyUI.")
@@ -226,21 +229,56 @@ def run_tts(cache: CacheStore, kwargs: dict) -> list[dict]:
         ref_buf, reference_pcm = cache.load_audio(str(kwargs["audio_id"]))
         reference_sample_rate = int(ref_buf.sample_rate) or sample_rate
         sample_rate = reference_sample_rate
+    seed = optional_seed(kwargs)
+    stub_seed = seed_param(kwargs, fallback=text)
+    t0 = time.perf_counter()
     pcm = synthesize_speech(
         text,
         sample_rate=sample_rate,
         model_id=model_id,
-        seed=optional_seed(kwargs),
-        stub_seed=seed_param(kwargs, fallback=text),
+        seed=seed,
+        stub_seed=stub_seed,
         reference_pcm=reference_pcm,
         reference_sample_rate=reference_sample_rate,
         reference_text=str(kwargs.get("reference_text") or ""),
         language=language,
         voice=voice,
     )
+    elapsed_ms = int((time.perf_counter() - t0) * 1000)
     out_buffer = AudioBuffer.from_planar(pcm, sample_rate, source_node_type="GenerateSpeech")
     cache.write_audio(out_buffer, pcm)
-    return [{"type": "AUDIO", "cache_id": out_buffer.id}]
+    frames = int(pcm.shape[-1]) if getattr(pcm, "ndim", 0) >= 1 else 0
+    report = GenerateLogReport.create(
+        {
+            "node_type": "GenerateSpeech",
+            "prompt": text,
+            "timing": {
+                "generate_ms": elapsed_ms,
+                "generate_s": round(elapsed_ms / 1000.0, 3),
+            },
+            "output": {
+                "media_type": "audio/pcm",
+                "cache_id": out_buffer.id,
+                "sample_rate": sample_rate,
+                "channels": int(pcm.shape[0]) if getattr(pcm, "ndim", 0) == 2 else 1,
+                "frames": frames,
+                "duration_s": round(frames / float(sample_rate), 3) if sample_rate else None,
+            },
+            "model_config": {
+                "model": model_id,
+                "language": language,
+                "voice": voice,
+                "seed": seed if seed is not None else stub_seed,
+                "has_reference_audio": reference_pcm is not None,
+            },
+            "hardware": probe_hardware(),
+        }
+    )
+    cache.write_generate_log(report)
+    return [
+        {"type": "AUDIO", "cache_id": out_buffer.id},
+        {"type": "GENERATE_LOG", "generate_log_id": report.id},
+    ]
 
 
 def run_voice_convert(cache: CacheStore, kwargs: dict) -> list[dict]:

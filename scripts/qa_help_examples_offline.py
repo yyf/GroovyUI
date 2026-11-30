@@ -21,6 +21,7 @@ OFFLINE_TYPES = {
     "Benchmark",
     "ChannelConvert",
     "ChannelMerge",
+    "ChannelSplit",
     "Clock",
     "Comparator",
     "ControlCurve",

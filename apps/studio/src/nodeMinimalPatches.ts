@@ -162,6 +162,26 @@ const PATCH_RECIPES: Record<string, PatchRecipe> = {
       link("l4", "n3", "n5", "AUDIO"),
     ],
   },
+  ChannelSplit: {
+    title: "Channel Split",
+    description:
+      "Demux stereo into true mono L / R. LoadAudio stereo → merge → split (LoadAudio alone emits masked outs).",
+    focusNodeId: "n3",
+    nodes: [
+      load("n1", 0),
+      { id: "n2", type: "ChannelMerge", x: 260, widgets: { output_layout: "stereo" } },
+      { id: "n3", type: "ChannelSplit", x: 520, widgets: { layout: "auto" } },
+      preview("n4", 780, 0),
+      preview("n5", 780, 140),
+    ],
+    links: [
+      link("l1", "n1", "n2", "AUDIO", 0, 0),
+      link("l2", "n1", "n2", "AUDIO", 1, 1),
+      link("l3", "n2", "n3", "AUDIO"),
+      link("l4", "n3", "n4", "AUDIO", 0, 0),
+      link("l5", "n3", "n5", "AUDIO", 1, 0),
+    ],
+  },
   Normalize: {
     title: "Normalize",
     description: "Load audio and normalize to −16 LUFS.",

@@ -37,8 +37,31 @@ function listenOutputFromInboundLinks(
 }
 
 /**
+ * LoadVideo → SplitVideo AUDIO (outlet 1): use demuxed PCM when PreviewVideo is
+ * wired only to the LoadVideo picture (no Mux / no AUDIO inlet on the preview).
+ */
+function listenOutputFromSplitOfVideoSource(
+  workflow: Workflow,
+  videoSourceId: string,
+  outputs: Record<string, JobOutput>,
+): JobOutput | undefined {
+  for (const link of workflow.links) {
+    if (link.type !== "VIDEO" || link.from[0] !== videoSourceId) continue;
+    const sink = workflow.nodes.find((node) => node.id === link.to[0]);
+    if (sink?.type !== "SplitVideo") continue;
+    const splitOut = outputs[sink.id];
+    // SplitVideo RETURN_TYPES = (VIDEO, AUDIO) → MULTI slot 1 is AUDIO.
+    const audio = jobOutputAtSlot(splitOut, 1);
+    if (audio && previewListenId(audio, 0)) return audio;
+  }
+  return undefined;
+}
+
+/**
  * PreviewVideo ← VIDEO ← MuxVideo ← AUDIO: transport should audition the muxed PCM,
  * not the VIDEO path (HTML5 video lives on-canvas / Node Helper).
+ * PreviewVideo ← LoadVideo (+ SplitVideo sibling): audition SplitVideo AUDIO so Space
+ * / waveform work for original vs rescored A/B without relying on HTML5 native audio.
  */
 function listenOutputFromVideoChain(
   workflow: Workflow,
@@ -49,10 +72,14 @@ function listenOutputFromVideoChain(
   if (depth > 8) return undefined;
   const audioOrMidi = listenOutputFromInboundLinks(workflow, nodeId, outputs);
   if (audioOrMidi) return audioOrMidi;
+  const fromSplitHere = listenOutputFromSplitOfVideoSource(workflow, nodeId, outputs);
+  if (fromSplitHere) return fromSplitHere;
   for (const link of workflow.links) {
     if (link.to[0] !== nodeId || link.type !== "VIDEO") continue;
     const upstream = listenOutputFromVideoChain(workflow, link.from[0], outputs, depth + 1);
     if (upstream) return upstream;
+    const fromSplit = listenOutputFromSplitOfVideoSource(workflow, link.from[0], outputs);
+    if (fromSplit) return fromSplit;
   }
   return undefined;
 }
@@ -770,6 +797,29 @@ const NODE_SOCKET_FALLBACKS: Record<
     ],
     outputs: [
       { name: "video", type: "VIDEO", slot: 0 },
+      { name: "log", type: "GENERATE_LOG", slot: 1 },
+    ],
+  },
+  // Keep GENERATE_LOG attachable before /api/nodes schemas load (rescore pack, TTS).
+  GenerateAudio: {
+    inputs: [
+      { name: "text", type: "TEXT", optional: true, slot: 0 },
+      { name: "midi", type: "MIDI", optional: true, slot: 1 },
+      { name: "reference_audio", type: "AUDIO", optional: true, slot: 2 },
+      { name: "lyrics", type: "TEXT", optional: true, slot: 3 },
+    ],
+    outputs: [
+      { name: "audio", type: "AUDIO", slot: 0 },
+      { name: "log", type: "GENERATE_LOG", slot: 1 },
+    ],
+  },
+  GenerateSpeech: {
+    inputs: [
+      { name: "transcript", type: "TEXT", optional: true, slot: 0 },
+      { name: "reference_audio", type: "AUDIO", optional: true, slot: 1 },
+    ],
+    outputs: [
+      { name: "audio", type: "AUDIO", slot: 0 },
       { name: "log", type: "GENERATE_LOG", slot: 1 },
     ],
   },
@@ -2374,10 +2424,14 @@ export function estimateNodeSize(node: WorkflowNode): { width: number; height: n
     }
     case "Prompt":
     case "Video2Audio":
-    case "GenerateSpeech":
     case "SingFromMIDI":
       width = 210;
       height = 100;
+      break;
+    case "GenerateSpeech":
+      // Named inlets + audio/log outlets.
+      width = 210;
+      height = 112;
       break;
     case "GenerateVideo":
       // Named inlets (prompt + image) + video/log outlets need a taller body.
@@ -2403,9 +2457,9 @@ export function estimateNodeSize(node: WorkflowNode): { width: number; height: n
       height = 96;
       break;
     case "GenerateAudio":
-      // Named inlets (prompt / midi / reference / lyrics) need a taller body.
+      // Named inlets (prompt / midi / reference / lyrics) + audio/log outlets.
       width = 210;
-      height = 128;
+      height = 140;
       break;
     case "DiarizeTranscribe":
     case "WhisperSTT":

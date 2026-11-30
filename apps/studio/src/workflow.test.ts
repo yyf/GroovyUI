@@ -1391,6 +1391,34 @@ describe("resolveNodeListenId", () => {
     expect(nodeHasListenableOutput(workflow, "n3", outputs)).toBe(true);
   });
 
+  it("auditions PreviewVideo via LoadVideo sibling SplitVideo AUDIO", () => {
+    const workflow: Workflow = {
+      ...sampleWorkflow(),
+      nodes: [
+        { id: "n0", type: "LoadVideo", widgets: { path: "a.mp4" } },
+        { id: "n1", type: "SplitVideo", widgets: {} },
+        { id: "n5", type: "PreviewVideo", widgets: {} },
+      ],
+      links: [
+        { id: "l0", from: ["n0", 0], to: ["n1", 0], type: "VIDEO" },
+        { id: "l1", from: ["n0", 0], to: ["n5", 0], type: "VIDEO" },
+      ],
+    };
+    const outputs: Record<string, JobOutput> = {
+      n0: { type: "VIDEO", path: ".groovy/cache/src.mp4" },
+      n1: {
+        type: "MULTI",
+        outputs: [
+          { type: "VIDEO", path: ".groovy/cache/silent.mp4" },
+          { type: "AUDIO", cache_id: "demux-pcm" },
+        ],
+      },
+      n5: { type: "VIDEO", path: ".groovy/cache/src.mp4" },
+    };
+    expect(resolveNodeListenId(workflow, "n5", outputs)).toBe("demux-pcm");
+    expect(nodeHasListenableOutput(workflow, "n5", outputs)).toBe(true);
+  });
+
   it("listens to AUDIO slot on SAMPLE_CHECK+AUDIO MULTI (VerifySamples)", () => {
     const workflow: Workflow = {
       ...sampleWorkflow(),

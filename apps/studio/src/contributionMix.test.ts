@@ -47,8 +47,8 @@ const schemas: Record<string, NodeSchema> = {
     outputs: [{ name: "audio", type: "AUDIO" }],
     widgets: [],
   },
-  Preview: {
-    type: "Preview",
+  PreviewAudio: {
+    type: "PreviewAudio",
     category: "GroovyUI/Core",
     provenance_class: "human_edited",
     provenance_passthrough: true,
@@ -90,7 +90,7 @@ describe("computeContributionMix", () => {
         { id: "a", type: "LoadAudio" },
         { id: "b", type: "Denoise" },
         { id: "c", type: "GenerateAudio" },
-        { id: "d", type: "Preview" },
+        { id: "d", type: "PreviewAudio" },
         { id: "e", type: "Mix" },
       ]),
       schemas,

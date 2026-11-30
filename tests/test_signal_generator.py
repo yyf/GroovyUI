@@ -34,7 +34,7 @@ def test_signal_generator_sine_tone(tmp_path: Path) -> None:
                     "sample_rate": 48000,
                 },
             ),
-            NodeInstance(id="n2", type="Preview", pos={"x": 200, "y": 0}, widgets={}),
+            NodeInstance(id="n2", type="PreviewAudio", pos={"x": 200, "y": 0}, widgets={}),
         ],
         links=[Link(id="l1", **{"from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"})],
     )
@@ -81,7 +81,7 @@ def test_fm_from_oscillator_blocks(tmp_path: Path) -> None:
                     "sample_rate": sr,
                 },
             ),
-            NodeInstance(id="out", type="Preview", pos={"x": 400, "y": 0}, widgets={}),
+            NodeInstance(id="out", type="PreviewAudio", pos={"x": 400, "y": 0}, widgets={}),
         ],
         links=[
             Link(id="l1", **{"from": ["mod", 0], "to": ["car", 2], "type": "AUDIO"}),
@@ -159,7 +159,7 @@ def test_fm_index_via_floatmath_divide(tmp_path: Path) -> None:
                     "sample_rate": sr,
                 },
             ),
-            NodeInstance(id="out", type="Preview", pos={"x": 800, "y": 40}, widgets={}),
+            NodeInstance(id="out", type="PreviewAudio", pos={"x": 800, "y": 40}, widgets={}),
         ],
         links=[
             Link(id="l1", **{"from": ["delta", 0], "to": ["div", 0], "type": "AUTOMATION"}),

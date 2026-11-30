@@ -124,18 +124,19 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
     assert by_id["n0"]["widgets"]["path"] == "assets/samples/Cyberpunk-station.mp4"
     assert by_id["n3"]["widgets"]["model"] == "ace-step-1.5-sft"
     assert by_id["n3"]["widgets"]["num_inference_steps"] == 72
-    assert by_id["n3"]["widgets"]["guidance_scale"] == 11.0
+    assert by_id["n3"]["widgets"]["guidance_scale"] == 9.0
     assert by_id["n3"]["widgets"]["seconds_total"] == 2.0
+    assert by_id["n3"]["widgets"]["seed"] == 43
     assert by_id["n2"]["widgets"]["text"] == (
-        "immersive rainy cyberpunk transit soundscape, soft rain on umbrellas and wet asphalt, "
-        "layered distant quadcopter drone whirrs, low industrial hum and steam vents, "
-        "muffled multilingual crowd murmur, faint neon electrical buzz, sparse melancholic "
-        "dark synth pads, slow attack long decay reverb, atmospheric documentary bed, "
-        "instrumental, no vocals, no drums, no melody hook"
+        "cinematic transit underscore: one close multirotor flyby with clear Doppler pitch "
+        "swoop, dark velvet pad with slow bloom underneath, soft rain air far in the mix, "
+        "neon megastation atmosphere, open present stereo, instrumental, no vocals, no drums, "
+        "no melody hook, no musical drone pedal, no muffled, no underwater dullness"
     )
     assert by_id["n3"]["widgets"]["prompt"] == by_id["n2"]["widgets"]["text"]
-    assert by_id["n3"]["widgets"]["lyrics_text"] == ""
+    assert by_id["n3"]["widgets"]["lyrics_text"] == "[Instrumental]"
     assert by_id["n3"]["widgets"]["audio_cover_strength"] == 0.18
+    assert len(by_id["n3"]["widgets"]["prompt"]) <= 512
     note_a = by_id["note-a"]
     note_b = by_id["note-b"]
     n5 = by_id["n5"]
@@ -148,6 +149,8 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
     assert by_id["n6"]["type"] == "PreviewVideo"
     assert by_id["n8"]["type"] == "PreviewAudio"
     assert by_id["n9"]["type"] == "PreviewAudio"
+    assert by_id["n10"]["type"] == "ChannelSplit"
+    assert by_id["n11"]["type"] == "PreviewAudio"
     assert by_id["n-log"]["type"] == "SaveGenerateLog"
 
     links = data["links"]
@@ -160,13 +163,21 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
         link["from"] == ["n4", 0] and link["to"] == ["n6", 0] and link["type"] == "VIDEO"
         for link in links
     )
-    # Audio Previews for Inspector A/B
+    # Original demux audio + GenerateAudio → ChannelSplit → L/R PreviewAudio
     assert any(
         link["from"] == ["n1", 1] and link["to"] == ["n8", 0] and link["type"] == "AUDIO"
         for link in links
     )
     assert any(
-        link["from"] == ["n3", 0] and link["to"] == ["n9", 0] and link["type"] == "AUDIO"
+        link["from"] == ["n3", 0] and link["to"] == ["n10", 0] and link["type"] == "AUDIO"
+        for link in links
+    )
+    assert any(
+        link["from"] == ["n10", 0] and link["to"] == ["n9", 0] and link["type"] == "AUDIO"
+        for link in links
+    )
+    assert any(
+        link["from"] == ["n10", 1] and link["to"] == ["n11", 0] and link["type"] == "AUDIO"
         for link in links
     )
     assert any(
@@ -197,7 +208,7 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
     registry = ModelRegistry(tmp_path)
     registry.installer.install("ace-step-1.5-sft")
     out = Executor(tmp_path).execute(
-        workflow, target_nodes=["n3", "n5", "n6", "n7", "n8", "n9", "n-log"]
+        workflow, target_nodes=["n3", "n5", "n6", "n7", "n8", "n9", "n10", "n11", "n-log"]
     )
     assert out.status == "completed", out.error
     assert out.outputs["n3"]["type"] == "MULTI"
@@ -207,7 +218,11 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
     assert out.outputs["n6"]["type"] == "VIDEO"
     assert out.outputs["n7"]["type"] == "STRING"
     assert out.outputs["n8"]["type"] == "AUDIO"
+    assert out.outputs["n10"]["type"] == "MULTI"
+    assert len(out.outputs["n10"]["outputs"]) == 8
+    assert all(slot["type"] == "AUDIO" for slot in out.outputs["n10"]["outputs"])
     assert out.outputs["n9"]["type"] == "AUDIO"
+    assert out.outputs["n11"]["type"] == "AUDIO"
     assert out.outputs["n-log"]["type"] == "STRING"
     saved = tmp_path / out.outputs["n7"]["path"]
     assert saved.is_file()

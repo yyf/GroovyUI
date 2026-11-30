@@ -87,7 +87,7 @@ def test_mono_to_stereo_pan_template(tmp_path: Path) -> None:
                     "pos": {"x": 400, "y": 0},
                     "widgets": {"pan": 0.0, "output_layout": "stereo"},
                 },
-                {"id": "n5", "type": "Preview", "pos": {"x": 600, "y": 0}, "widgets": {}},
+                {"id": "n5", "type": "PreviewAudio", "pos": {"x": 600, "y": 0}, "widgets": {}},
             ],
             "links": [
                 {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},

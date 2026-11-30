@@ -104,6 +104,7 @@ const CORE_IO = new Set([
   "SynthMidi",
   "Mix",
   "ChannelMerge",
+  "ChannelSplit",
   "Note",
   "Prompt",
 ]);

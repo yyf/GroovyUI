@@ -141,9 +141,9 @@ describe("creativeTabSession", () => {
         {
           id: "s-preview",
           index: 2,
-          title: "Preview",
+          title: "PreviewAudio",
           rationale: "",
-          action: { type: "add_node", node: { id: "n4", type: "Preview", widgets: {} } },
+          action: { type: "add_node", node: { id: "n4", type: "PreviewAudio", widgets: {} } },
         },
         {
           id: "s-save",
@@ -273,9 +273,9 @@ describe("creativeTabSession", () => {
         {
           id: "s-preview",
           index: 1,
-          title: "Preview",
+          title: "PreviewAudio",
           rationale: "",
-          action: { type: "add_node", node: { id: "n3", type: "Preview", widgets: {} } },
+          action: { type: "add_node", node: { id: "n3", type: "PreviewAudio", widgets: {} } },
         },
         {
           id: "s-save",
@@ -352,7 +352,7 @@ describe("creativeTabSession", () => {
   });
 
   it("keeps even hop spans and avoids overlapping an existing solid", () => {
-    const blocking = { id: "nBlock", type: "Preview", pos: { x: 272, y: 140 }, widgets: {} };
+    const blocking = { id: "nBlock", type: "PreviewAudio", pos: { x: 272, y: 140 }, widgets: {} };
     const workflow: Workflow = {
       ...emptyWorkflow,
       nodes: [

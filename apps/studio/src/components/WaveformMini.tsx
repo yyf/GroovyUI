@@ -1,16 +1,34 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  FULL_VIEW,
+  clampAmpZoom,
+  globalToLocalRatio,
+  localToGlobalRatio,
+  slicePeaksForView,
+  timeAxisTicks,
+  type ViewWindow,
+  zoomViewWindow,
+} from "../auditionView";
 
 type Props = {
   peaks: number[];
   /** Target bar count when resampling (overridden when fitContainer is true). */
   displayWidth?: number;
-  /** Playback position 0–1; draws playhead and played/unplayed styling. */
+  /** Playback position 0–1 of the *full* clip; draws playhead when inside the view. */
   progress?: number;
-  /** Click/drag seek callback with ratio 0–1. */
+  /** Click/drag seek callback with *global* ratio 0–1. */
   onSeek?: (ratio: number, phase?: "start" | "move" | "end") => void;
   fitContainer?: boolean;
   /** Show linear peak-relative amplitude scale (1 … 0). */
   showScale?: boolean;
+  /** Visible time window as ratios of the full clip. */
+  viewWindow?: ViewWindow;
+  onViewWindowChange?: (window: ViewWindow) => void;
+  /** Vertical amplitude magnification (1 = fit peaks to ±1). */
+  ampZoom?: number;
+  onAmpZoomChange?: (zoom: number) => void;
+  /** Full clip duration in seconds — enables time axis. */
+  durationSec?: number;
   className?: string;
 };
 
@@ -47,7 +65,7 @@ function WaveformBars({
   return (
     <>
       {samples.map((peak, index) => {
-        const amp = (peak / max) * (mid - 2);
+        const amp = Math.min(mid - 2, (peak / max) * (mid - 2));
         const x = index + 0.5;
         return (
           <line
@@ -65,12 +83,36 @@ function WaveformBars({
   );
 }
 
-function VolumeScale() {
+function VolumeScale({ ampZoom }: { ampZoom: number }) {
+  const top = ampZoom > 1.01 ? (1 / ampZoom).toFixed(2) : "1";
   return (
     <div className="waveform-mini__scale" aria-label="Normalized amplitude">
-      <span className="waveform-mini__scale-mark waveform-mini__scale-mark--top">+1</span>
+      <span className="waveform-mini__scale-mark waveform-mini__scale-mark--top">+{top}</span>
       <span className="waveform-mini__scale-mark waveform-mini__scale-mark--mid">0</span>
-      <span className="waveform-mini__scale-mark waveform-mini__scale-mark--bot">−1</span>
+      <span className="waveform-mini__scale-mark waveform-mini__scale-mark--bot">−{top}</span>
+    </div>
+  );
+}
+
+function TimeAxis({
+  viewWindow,
+  durationSec,
+}: {
+  viewWindow: ViewWindow;
+  durationSec: number;
+}) {
+  const ticks = timeAxisTicks(viewWindow, durationSec);
+  return (
+    <div className="waveform-mini__time-axis" aria-hidden>
+      {ticks.map((tick) => (
+        <span
+          key={`${tick.ratio}-${tick.label}`}
+          className="waveform-mini__time-tick"
+          style={{ left: `${tick.ratio * 100}%` }}
+        >
+          {tick.label}
+        </span>
+      ))}
     </div>
   );
 }
@@ -82,11 +124,18 @@ export default function WaveformMini({
   onSeek,
   fitContainer = false,
   showScale = false,
+  viewWindow = FULL_VIEW,
+  onViewWindowChange,
+  ampZoom = 1,
+  onAmpZoomChange,
+  durationSec = 0,
   className,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const scaleRef = useRef<HTMLDivElement>(null);
   const clipId = useRef(`waveform-clip-${Math.random().toString(36).slice(2, 9)}`);
   const [containerWidth, setContainerWidth] = useState(displayWidth);
+  const zoom = clampAmpZoom(ampZoom);
 
   useEffect(() => {
     if (!fitContainer) {
@@ -102,11 +151,39 @@ export default function WaveformMini({
     return () => observer.disconnect();
   }, [displayWidth, fitContainer]);
 
+  useEffect(() => {
+    const plot = containerRef.current;
+    if (!plot || !onViewWindowChange) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = plot.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const pivot = ratioFromPointer(event.clientX, rect);
+      const factor = event.deltaY > 0 ? 1.15 : 1 / 1.15;
+      onViewWindowChange(zoomViewWindow(viewWindow, factor, pivot));
+    };
+    plot.addEventListener("wheel", onWheel, { passive: false });
+    return () => plot.removeEventListener("wheel", onWheel);
+  }, [onViewWindowChange, viewWindow]);
+
+  useEffect(() => {
+    const scale = scaleRef.current;
+    if (!scale || !onAmpZoomChange) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const factor = event.deltaY > 0 ? 1 / 1.12 : 1.12;
+      onAmpZoomChange(clampAmpZoom(zoom * factor));
+    };
+    scale.addEventListener("wheel", onWheel, { passive: false });
+    return () => scale.removeEventListener("wheel", onWheel);
+  }, [onAmpZoomChange, zoom]);
+
   const seekFromEvent = (clientX: number, phase: "start" | "move" | "end") => {
     if (!onSeek || !containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
     if (rect.width <= 0) return;
-    onSeek(ratioFromPointer(clientX, rect), phase);
+    const local = ratioFromPointer(clientX, rect);
+    onSeek(localToGlobalRatio(local, viewWindow), phase);
   };
 
   const plotProps = onSeek
@@ -136,6 +213,9 @@ export default function WaveformMini({
       }
     : {};
 
+  const showTime = durationSec > 0 && Boolean(onViewWindowChange || showScale);
+  const windowed = slicePeaksForView(peaks, viewWindow);
+
   if (!peaks.length) {
     return (
       <div
@@ -143,23 +223,37 @@ export default function WaveformMini({
           "waveform-mini",
           "waveform-mini--empty",
           showScale ? "waveform-mini--with-scale" : "",
+          showTime ? "waveform-mini--with-time" : "",
           className,
         ]
           .filter(Boolean)
           .join(" ")}
       >
-        {showScale ? <VolumeScale /> : null}
+        {showScale ? (
+          <div ref={scaleRef} className="waveform-mini__scale-wrap">
+            <VolumeScale ampZoom={zoom} />
+          </div>
+        ) : null}
         <div ref={fitContainer ? containerRef : undefined} className="waveform-mini__plot waveform-mini__plot--empty" />
+        {showTime ? <div className="waveform-mini__time-gutter" /> : null}
+        {showTime ? (
+          <div className="waveform-mini__time-wrap">
+            <TimeAxis viewWindow={viewWindow} durationSec={durationSec} />
+          </div>
+        ) : null}
       </div>
     );
   }
 
-  const samples = resamplePeaks(peaks, containerWidth);
-  const max = Math.max(...samples, 0.001);
+  const samples = resamplePeaks(windowed, containerWidth);
+  const peakMax = Math.max(...samples, 0.001);
+  const max = peakMax / zoom;
   const width = samples.length;
   const height = 40;
   const playbackMode = onSeek != null;
-  const clampedProgress = Math.min(1, Math.max(0, progress));
+  const localProgress = globalToLocalRatio(progress, viewWindow);
+  const clampedProgress = Math.min(1, Math.max(0, localProgress));
+  const playheadInView = localProgress >= 0 && localProgress <= 1;
   const playheadPct = `${clampedProgress * 100}%`;
   const clipWidth = clampedProgress * width;
 
@@ -167,6 +261,7 @@ export default function WaveformMini({
     "waveform-mini",
     onSeek ? "waveform-mini--seekable" : "",
     showScale ? "waveform-mini--with-scale" : "",
+    showTime ? "waveform-mini--with-time" : "",
     className,
   ]
     .filter(Boolean)
@@ -185,7 +280,7 @@ export default function WaveformMini({
           <WaveformBars samples={samples} max={max} height={height} barClass="waveform-mini__bar waveform-mini__bar--played" />
         </g>
       </svg>
-      <div className="waveform-mini__playhead" style={{ left: playheadPct }} />
+      {playheadInView ? <div className="waveform-mini__playhead" style={{ left: playheadPct }} /> : null}
     </>
   ) : (
     <svg className="waveform-mini__svg" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden>
@@ -195,14 +290,25 @@ export default function WaveformMini({
 
   return (
     <div className={rootClass}>
-      {showScale ? <VolumeScale /> : null}
+      {showScale ? (
+        <div ref={scaleRef} className="waveform-mini__scale-wrap" title="Scroll to zoom amplitude">
+          <VolumeScale ampZoom={zoom} />
+        </div>
+      ) : null}
       <div
         ref={containerRef}
         className={["waveform-mini__plot", onSeek ? "waveform-mini__plot--seekable" : ""].filter(Boolean).join(" ")}
+        title={onViewWindowChange ? "Scroll to zoom time · drag to scrub" : undefined}
         {...plotProps}
       >
         {plot}
       </div>
+      {showTime ? <div className="waveform-mini__time-gutter" /> : null}
+      {showTime ? (
+        <div className="waveform-mini__time-wrap" title="Scroll plot to zoom time">
+          <TimeAxis viewWindow={viewWindow} durationSec={durationSec} />
+        </div>
+      ) : null}
     </div>
   );
 }

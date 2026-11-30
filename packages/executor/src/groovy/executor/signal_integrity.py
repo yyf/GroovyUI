@@ -25,6 +25,7 @@ LAYOUT_CONVERT_NODES = frozenset(
     {
         "ChannelConvert",
         "ChannelMerge",
+        "ChannelSplit",
         "Granulate",
         "LoadAudio",
         "Pan",

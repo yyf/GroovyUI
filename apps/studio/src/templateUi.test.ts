@@ -446,6 +446,10 @@ describe("isNodeVisibleInStudio", () => {
     expect(STANDARD_BUNDLED_TEMPLATE_IDS).toContain("text-to-video");
     expect(STANDARD_MODE_NODE_TYPES).toContain("EmbedWatermark");
     expect(STANDARD_MODE_NODE_TYPES).toContain("DetectWatermark");
+    expect(STANDARD_MODE_NODE_TYPES).toContain("ChannelMerge");
+    expect(STANDARD_MODE_NODE_TYPES).toContain("ChannelSplit");
+    expect(isNodeVisibleInStudio("ChannelSplit")).toBe(true);
+    expect(isNodeVisibleInStudio("ChannelMerge")).toBe(true);
   });
 
   it("hides Video2Audio from palette even in studio dev mode", () => {

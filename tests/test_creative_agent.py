@@ -105,7 +105,7 @@ def test_sanitize_steps_allowlist_and_lock_unknown() -> None:
                 "action": {"type": "propose_note", "message": "Try A/B next"},
             },
         ],
-        known_node_types={"Denoise", "LoadAudio", "Preview"},
+        known_node_types={"Denoise", "LoadAudio", "PreviewAudio"},
         catalog=None,
     )
     assert any("unsupported" in s for s in skipped)
@@ -129,7 +129,7 @@ def test_sanitize_steps_allowlist_and_lock_unknown() -> None:
                 },
             }
         ],
-        known_node_types={"Denoise", "LoadAudio", "Preview"},
+        known_node_types={"Denoise", "LoadAudio", "PreviewAudio"},
     )
     assert aliased[0]["action"]["node"]["type"] == "Denoise"
     assert aliased[0]["remapped_from"] == "DeepFilterNet"
@@ -173,7 +173,7 @@ def test_plan_parses_claude_json(monkeypatch) -> None:
         prompt="clean this podcast",
         api_key="sk-ant-test-not-a-real-key",
         canvas={"nodes": [{"id": "n1", "type": "LoadAudio"}], "links": []},
-        known_node_types={"LoadAudio", "Denoise", "Preview"},
+        known_node_types={"LoadAudio", "Denoise", "PreviewAudio"},
     )
     assert result["mode"] == "plan"
     assert len(result["steps"]) == 2

@@ -168,7 +168,7 @@ def test_plan_llm_composes_workflow_without_catalog(
     from groovy.registry.agent import llm_planner
 
     registry = ModelRegistry(tmp_path)
-    known = {"LoadAudio", "Denoise", "Preview", "SaveAudio", "SeparateStems", "WhisperSTT"}
+    known = {"LoadAudio", "Denoise", "PreviewAudio", "SaveAudio", "SeparateStems", "WhisperSTT"}
 
     def fake_call(*, api_key: str, system: str, user: str, model: str) -> str:
         assert api_key == "sk-ant-test-not-a-real-key"
@@ -194,7 +194,7 @@ def test_plan_llm_composes_workflow_without_catalog(
                                 "widgets": {"model": "deepfilternet-v3"},
                             },
                             {"id": "n3", "type": "FantasyStemAI", "widgets": {}},
-                            {"id": "n4", "type": "Preview", "widgets": {}},
+                            {"id": "n4", "type": "PreviewAudio", "widgets": {}},
                         ],
                         "links": [
                             {"id": "e1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},
@@ -243,7 +243,7 @@ def test_remap_public_model_ref_to_local_registry(tmp_path: Path) -> None:
             "nodes": [
                 {"id": "n1", "type": "Prompt", "widgets": {"text": "hi"}},
                 {"id": "n3", "type": "GenerateSpeech", "widgets": {"model": "coqui/XTTS-v2"}},
-                {"id": "n4", "type": "Preview", "widgets": {}},
+                {"id": "n4", "type": "PreviewAudio", "widgets": {}},
             ],
             "links": [
                 {"id": "e1", "from": ["n1", 0], "to": ["n3", 0], "type": "TEXT"},
@@ -251,7 +251,7 @@ def test_remap_public_model_ref_to_local_registry(tmp_path: Path) -> None:
             ],
         },
         index=0,
-        known_node_types={"Prompt", "GenerateSpeech", "Preview"},
+        known_node_types={"Prompt", "GenerateSpeech", "PreviewAudio"},
         catalog=registry.catalog,
         node_model_defaults={"GenerateSpeech": "kokoro-82m"},
     )
@@ -277,12 +277,12 @@ def test_fill_empty_load_audio_path(tmp_path: Path) -> None:
             "summary": "Load draft",
             "nodes": [
                 {"id": "n1", "type": "LoadAudio", "widgets": {}},
-                {"id": "n2", "type": "Preview", "widgets": {}},
+                {"id": "n2", "type": "PreviewAudio", "widgets": {}},
             ],
             "links": [{"id": "e1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"}],
         },
         index=0,
-        known_node_types={"LoadAudio", "Preview"},
+        known_node_types={"LoadAudio", "PreviewAudio"},
         catalog=registry.catalog,
     )
     assert reason == ""
@@ -354,7 +354,7 @@ def test_suggest_llm_uses_claude_when_keyed(tmp_path: Path, monkeypatch: pytest.
                         "nodes": [
                             {"id": "n1", "type": "LoadAudio", "widgets": {}},
                             {"id": "n2", "type": "Denoise", "widgets": {"model": "deepfilternet-v3"}},
-                            {"id": "n3", "type": "Preview", "widgets": {}},
+                            {"id": "n3", "type": "PreviewAudio", "widgets": {}},
                         ],
                         "links": [
                             {"id": "e1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},
@@ -371,7 +371,7 @@ def test_suggest_llm_uses_claude_when_keyed(tmp_path: Path, monkeypatch: pytest.
         templates_fallback=templates,
         api_key="sk-ant-test-not-a-real-key",
         catalog=registry.catalog,
-        known_node_types={"LoadAudio", "Denoise", "Preview", secret_node},
+        known_node_types={"LoadAudio", "Denoise", "PreviewAudio", secret_node},
         node_model_defaults={"Denoise": secret_model},
     )
     assert result["mode"] == "llm"
@@ -399,7 +399,7 @@ def test_suggest_llm_keeps_unknown_nodes_for_blueprint(
                         "nodes": [
                             {"id": "n1", "type": "LoadAudio", "widgets": {}},
                             {"id": "n2", "type": "FantasyNode", "widgets": {}},
-                            {"id": "n3", "type": "Preview", "widgets": {}},
+                            {"id": "n3", "type": "PreviewAudio", "widgets": {}},
                         ],
                         "links": [
                             {"id": "e1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},
@@ -416,7 +416,7 @@ def test_suggest_llm_keeps_unknown_nodes_for_blueprint(
         templates_fallback=templates,
         api_key="sk-ant-test-not-a-real-key",
         catalog=registry.catalog,
-        known_node_types={"LoadAudio", "Denoise", "Preview"},
+        known_node_types={"LoadAudio", "Denoise", "PreviewAudio"},
     )
     assert result["mode"] == "llm"
     assert result["source"] == "llm"
@@ -444,7 +444,7 @@ def test_suggest_llm_falls_back_when_claude_returns_no_graphs(
         templates_fallback=templates,
         api_key="sk-ant-test-not-a-real-key",
         catalog=registry.catalog,
-        known_node_types={"LoadAudio", "Denoise", "Preview"},
+        known_node_types={"LoadAudio", "Denoise", "PreviewAudio"},
     )
     assert result["mode"] == "templates"
     assert result.get("fallback_reason") == "llm_empty"

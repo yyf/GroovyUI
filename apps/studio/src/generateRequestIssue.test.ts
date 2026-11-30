@@ -64,7 +64,7 @@ describe("prefillFromGenerateBlueprint", () => {
   it("sets catalog-template when all nodes known", () => {
     const wf: Workflow = {
       ...sampleWorkflow,
-      nodes: [{ id: "n1", type: "Preview", widgets: {} }],
+      nodes: [{ id: "n1", type: "PreviewAudio", widgets: {} }],
       links: [],
     };
     const prefill = prefillFromGenerateBlueprint("template me", {

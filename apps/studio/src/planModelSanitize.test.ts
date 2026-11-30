@@ -16,7 +16,7 @@ describe("planModelSanitize", () => {
       metadata: { title: "plan" },
       nodes: [
         { id: "n3", type: "GenerateSpeech", widgets: { model: "coqui/XTTS-v2" } },
-        { id: "n4", type: "Preview", widgets: {} },
+        { id: "n4", type: "PreviewAudio", widgets: {} },
       ],
       links: [],
     };

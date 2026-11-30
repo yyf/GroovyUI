@@ -55,6 +55,9 @@ export function PreviewVideoTransport({
     const onEnded = () => {
       setPlaying(false);
       setCurrent(video.duration || 0);
+      // Remute after local play so the next transport A/B pass does not leave
+      // an unmuted native track that can click at EOF.
+      video.muted = true;
     };
 
     video.addEventListener("loadedmetadata", onMeta);
@@ -86,10 +89,13 @@ export function PreviewVideoTransport({
       return;
     }
     if (video.paused || video.ended) {
+      // Local HTML5 audio only when Space has no PCM listen target (pure T2V).
+      // A/B PreviewVideo should use transport PCM via resolveNodeListenId.
       video.muted = false;
       void video.play().catch(() => {});
     } else {
       video.pause();
+      video.muted = true;
     }
   }, []);
 
