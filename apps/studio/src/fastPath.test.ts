@@ -13,7 +13,7 @@ const workflow: Workflow = {
   metadata: { title: "Fast path" },
   nodes: [
     { id: "n1", type: "Denoise", widgets: { model: "model-a" } },
-    { id: "n2", type: "Preview", widgets: {} },
+    { id: "n2", type: "PreviewAudio", widgets: {} },
   ],
   links: [{ id: "l1", from: ["n1", 0], to: ["n2", 0], type: "AUDIO" }],
   groups: [],

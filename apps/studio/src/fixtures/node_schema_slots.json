@@ -417,6 +417,29 @@
       "output_layout"
     ]
   },
+  "ChannelSplit": {
+    "inputs": [
+      {
+        "name": "audio",
+        "type": "AUDIO",
+        "optional": false,
+        "slot": 0
+      }
+    ],
+    "outputs": [
+      { "name": "L", "type": "AUDIO", "slot": 0 },
+      { "name": "R", "type": "AUDIO", "slot": 1 },
+      { "name": "ch2", "type": "AUDIO", "slot": 2 },
+      { "name": "ch3", "type": "AUDIO", "slot": 3 },
+      { "name": "ch4", "type": "AUDIO", "slot": 4 },
+      { "name": "ch5", "type": "AUDIO", "slot": 5 },
+      { "name": "ch6", "type": "AUDIO", "slot": 6 },
+      { "name": "ch7", "type": "AUDIO", "slot": 7 }
+    ],
+    "widgets": [
+      "layout"
+    ]
+  },
   "Clock": {
     "inputs": [],
     "outputs": [
@@ -756,9 +779,14 @@
     ],
     "outputs": [
       {
-        "name": "output_0",
+        "name": "audio",
         "type": "AUDIO",
         "slot": 0
+      },
+      {
+        "name": "log",
+        "type": "GENERATE_LOG",
+        "slot": 1
       }
     ],
     "widgets": [
@@ -788,9 +816,14 @@
     ],
     "outputs": [
       {
-        "name": "output_0",
+        "name": "audio",
         "type": "AUDIO",
         "slot": 0
+      },
+      {
+        "name": "log",
+        "type": "GENERATE_LOG",
+        "slot": 1
       }
     ],
     "widgets": [

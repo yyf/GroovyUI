@@ -65,6 +65,9 @@ export function attachTransportVideoSync(): () => void {
     stopRaf();
     for (const video of nodeVideos()) {
       video.pause();
+      // Keep muted so a later local ▶ on one node does not briefly unmute a
+      // sibling that still has the previous transport seek position (A/B click).
+      video.muted = true;
     }
     syncVideosTo(audio, true);
   };

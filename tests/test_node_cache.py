@@ -37,7 +37,7 @@ CACHE_WORKFLOW = {
             "pos": {"x": 240, "y": 0},
             "widgets": {"mode": "peak", "target_peak_db": -1.0},
         },
-        {"id": "n3", "type": "Preview", "pos": {"x": 480, "y": 0}, "widgets": {}},
+        {"id": "n3", "type": "PreviewAudio", "pos": {"x": 480, "y": 0}, "widgets": {}},
     ],
     "links": [
         {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},
@@ -116,7 +116,7 @@ CONTROL_CURVE_WORKFLOW = {
             "pos": {"x": 240, "y": 0},
             "widgets": {"gain": 1.0},
         },
-        {"id": "n4", "type": "Preview", "pos": {"x": 480, "y": 0}, "widgets": {}},
+        {"id": "n4", "type": "PreviewAudio", "pos": {"x": 480, "y": 0}, "widgets": {}},
     ],
     "links": [
         {"id": "l1", "from": ["n2", 0], "to": ["n3", 0], "type": "AUDIO"},

@@ -215,7 +215,9 @@ class GenerateSpeech(GroovyNode):
         "gpt-sovits-v2",
         "voxcpm2",
     ]
-    RETURN_TYPES = ("AUDIO",)
+    # Slot 0 AUDIO + slot 1 GENERATE_LOG (parity with GenerateAudio / GenerateVideo).
+    RETURN_TYPES = ("AUDIO", "GENERATE_LOG")
+    OUTPUT_NAMES = ("audio", "log")
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -252,6 +254,22 @@ class GenerateSpeech(GroovyNode):
                 ),
             },
         }
+
+    @classmethod
+    def describe(cls) -> dict:
+        schema = super().describe()
+        schema["outputs"] = [
+            {"name": "audio", "type": "AUDIO"},
+            {
+                "name": "log",
+                "type": "GENERATE_LOG",
+                "description": (
+                    "Optional run log: prompt/transcript, timing, model config, and hardware. "
+                    "Wire to SaveGenerateLog."
+                ),
+            },
+        ]
+        return schema
 
     def run(self, **kwargs):
         raise RuntimeError("GenerateSpeech must run in AI worker subprocess")
@@ -569,7 +587,9 @@ class GenerateAudio(GroovyNode):
         "ace-step-1.5-sft",
         "ace-step-1.5-2b-turbo",
     ]
-    RETURN_TYPES = ("AUDIO",)
+    # Slot 0 AUDIO + slot 1 GENERATE_LOG (parity with GenerateVideo / inference.run_generate_audio).
+    RETURN_TYPES = ("AUDIO", "GENERATE_LOG")
+    OUTPUT_NAMES = ("audio", "log")
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -642,6 +662,22 @@ class GenerateAudio(GroovyNode):
                 ),
             },
         }
+
+    @classmethod
+    def describe(cls) -> dict:
+        schema = super().describe()
+        schema["outputs"] = [
+            {"name": "audio", "type": "AUDIO"},
+            {
+                "name": "log",
+                "type": "GENERATE_LOG",
+                "description": (
+                    "Optional run log: prompt, timing, model config, and hardware. "
+                    "Wire to SaveGenerateLog."
+                ),
+            },
+        ]
+        return schema
 
     def run(self, **kwargs):
         raise RuntimeError("GenerateAudio must run in AI worker subprocess")

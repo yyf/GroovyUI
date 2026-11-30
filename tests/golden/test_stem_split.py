@@ -86,10 +86,10 @@ def test_legacy_stems_node_cache_feeds_four_preview_slots(project_dir: Path) -> 
             **workflow.model_dump(),
             "nodes": [
                 *workflow.nodes,
-                {"id": "p1", "type": "Preview", "pos": {"x": 520, "y": -60}, "widgets": {}},
-                {"id": "p2", "type": "Preview", "pos": {"x": 520, "y": 0}, "widgets": {}},
-                {"id": "p3", "type": "Preview", "pos": {"x": 520, "y": 60}, "widgets": {}},
-                {"id": "p4", "type": "Preview", "pos": {"x": 520, "y": 120}, "widgets": {}},
+                {"id": "p1", "type": "PreviewAudio", "pos": {"x": 520, "y": -60}, "widgets": {}},
+                {"id": "p2", "type": "PreviewAudio", "pos": {"x": 520, "y": 0}, "widgets": {}},
+                {"id": "p3", "type": "PreviewAudio", "pos": {"x": 520, "y": 60}, "widgets": {}},
+                {"id": "p4", "type": "PreviewAudio", "pos": {"x": 520, "y": 120}, "widgets": {}},
             ],
             "links": [
                 {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},

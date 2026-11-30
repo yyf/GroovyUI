@@ -190,7 +190,7 @@ def test_batch_render_multiple_files(tmp_path: Path) -> None:
         metadata=WorkflowMetadata(title="Batch test"),
         nodes=[
             NodeInstance(id="n1", type="LoadAudio", widgets={"path": "assets/batch_in/clip_1.wav"}),
-            NodeInstance(id="n2", type="Preview", widgets={}),
+            NodeInstance(id="n2", type="PreviewAudio", widgets={}),
         ],
         links=[
             Link(id="l1", from_=["n1", 0], to=["n2", 0], type="AUDIO"),

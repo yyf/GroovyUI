@@ -80,6 +80,7 @@ def register_all() -> None:
         LoadMIDI,
         ChannelConvert,
         ChannelMerge,
+        ChannelSplit,
         Transcode,
         MultichannelNormalize,
         SignalGenerator,
@@ -2238,6 +2239,7 @@ class ChannelMerge(GroovyNode):
 
     Intended path for SaveAudio after LoadAudio's per-channel outlets:
     ``LoadAudio L + R → ChannelMerge (stereo) → SaveAudio``.
+    Inverse of ``ChannelSplit`` (multichannel → mono outlets).
     """
 
     PROVENANCE_PASSTHROUGH = True
@@ -2353,6 +2355,122 @@ class ChannelMerge(GroovyNode):
         )
         self._ctx.cache.write_audio(buffer, stacked)
         return (buffer,)
+
+
+@register_node
+class ChannelSplit(GroovyNode):
+    """Demux multichannel AUDIO into mono outlets (stereo → clear L / R).
+
+    Pair of ``ChannelMerge``. Architecture: fixed ``MAX_CHANNELS`` mono AUDIO
+    outlets so the canvas schema stays stable while input channel count varies.
+
+    - Stereo (2ch): outlet ``L`` = left plane, ``R`` = right plane (true mono).
+    - Mono (1ch): signal on ``L``; higher outlets are silent mono (same length).
+    - N-ch (≤8): plane ``i`` → outlet ``i`` as mono; unused higher outlets silent.
+    - >8 channels: error (raise ``MAX_CHANNELS`` later for 7.1.4 if needed).
+
+    Outlet labels: ``L``, ``R``, ``ch2``…``ch7`` (stereo-first UX). Meta on each
+    buffer records ``channel_index`` + layout map name (e.g. FL/FR for stereo).
+    """
+
+    PROVENANCE_PASSTHROUGH = True
+    CATEGORY = "GroovyUI/Core"
+    MAX_CHANNELS = 8
+    # Stereo-clear names on the first two sockets; ch2+ for surround / custom.
+    OUTPUT_NAMES = ("L", "R", "ch2", "ch3", "ch4", "ch5", "ch6", "ch7")
+    RETURN_TYPES = tuple("AUDIO" for _ in range(MAX_CHANNELS))
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"audio": ("AUDIO",)},
+            "optional": {
+                "layout": (
+                    "STRING",
+                    {
+                        "default": "auto",
+                        "description": (
+                            "Channel map hint for outlet meta (auto|stereo|5.1|7.1|…). "
+                            "Does not change which planes are extracted — plane index "
+                            "order is always PCM row order. auto uses the buffer layout."
+                        ),
+                    },
+                ),
+            },
+        }
+
+    @classmethod
+    def describe(cls) -> dict:
+        schema = super().describe()
+        schema["outputs"] = [
+            {"name": name, "type": "AUDIO"} for name in cls.OUTPUT_NAMES
+        ]
+        return schema
+
+    def run(self, audio: AudioBuffer, layout: str = "auto", **kwargs) -> tuple[AudioBuffer, ...]:
+        if not self._ctx:
+            raise RuntimeError("Node context not bound")
+        layout_hint = str(kwargs.get("layout", layout) or "auto").strip() or "auto"
+        _, pcm = self._ctx.cache.load_audio(audio.id)
+        if pcm.ndim != 2 or pcm.shape[0] < 1:
+            raise ValueError("ChannelSplit expects planar audio (channels, frames)")
+
+        channel_count = int(pcm.shape[0])
+        frame_count = int(pcm.shape[1])
+        if channel_count > self.MAX_CHANNELS:
+            raise ValueError(
+                f"ChannelSplit supports up to {self.MAX_CHANNELS} channels "
+                f"(got {channel_count}). Insert ChannelConvert or trim channels first."
+            )
+
+        source_layout = str(audio.channel_layout or channel_layout_for_channels(channel_count))
+        map_layout = source_layout if layout_hint == "auto" else layout_hint
+        labels = channel_map_for_layout(map_layout, channel_count)
+        if len(labels) != channel_count:
+            labels = [f"ch{i}" for i in range(channel_count)]
+
+        sample_rate = int(audio.sample_rate)
+        buffers: list[AudioBuffer] = []
+        for index in range(self.MAX_CHANNELS):
+            if index < channel_count:
+                plane = np.asarray(pcm[index], dtype=np.float64).reshape(1, -1)
+            else:
+                plane = np.zeros((1, max(1, frame_count)), dtype=np.float64)
+
+            buffer = AudioBuffer.from_planar(
+                plane,
+                sample_rate,
+                source_node_type="ChannelSplit",
+                channel_layout="mono",
+            )
+            inherit_format_meta(
+                buffer,
+                audio,
+                channel_map=["M"],
+                encoding_scheme=(
+                    f"ChannelSplit ({source_layout} → mono "
+                    f"{self.OUTPUT_NAMES[index]}"
+                    + (f"/{labels[index]}" if index < channel_count else "/silent")
+                    + ")"
+                ),
+                layout_order=None,
+            )
+            self._ctx.cache.write_audio(buffer, plane)
+            meta_path = self._ctx.cache.cache_dir / f"{buffer.id}.meta.json"
+            meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
+            meta.update(
+                {
+                    "channel_index": index if index < channel_count else None,
+                    "channel_name": labels[index] if index < channel_count else None,
+                    "outlet": self.OUTPUT_NAMES[index],
+                    "split_from_layout": source_layout,
+                    "split_active": index < channel_count,
+                }
+            )
+            meta_path.write_text(json.dumps(meta, indent=2))
+            buffers.append(buffer)
+
+        return tuple(buffers)
 
 
 @register_node

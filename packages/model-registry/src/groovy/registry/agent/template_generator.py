@@ -18,7 +18,7 @@ def _infer_tags(workflow: Workflow) -> list[str]:
     tags: set[str] = set()
     for node in workflow.nodes:
         tags.add(node.type.lower())
-        if node.type in {"LoadAudio", "Preview"}:
+        if node.type in {"LoadAudio", "PreviewAudio"}:
             continue
         category = node.type.replace("Node", "").lower()
         if category:

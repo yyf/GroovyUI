@@ -690,8 +690,8 @@ export default function ComplianceDrawer({
                 ) : (
                   <p className="compliance-hint">
                     {missingModelCount > 0
-                      ? `${missingModelCount} model${missingModelCount === 1 ? "" : "s"} will be installed, then the Preview branch will render. Click Play to audition.`
-                      : "Models are ready. The workflow will render only its Preview branch — click Play to audition."}
+                      ? `${missingModelCount} model${missingModelCount === 1 ? "" : "s"} will be installed, then the PreviewAudio branch will render. Click Play to audition.`
+                      : "Models are ready. The workflow will render only its PreviewAudio branch — click Play to audition."}
                   </p>
                 )}
                 {fastPathError ? (
@@ -720,8 +720,8 @@ export default function ComplianceDrawer({
                     onClick={() => void runFastPath()}
                   >
                     {missingModelCount > 0
-                      ? "Install chain & render Preview"
-                      : "Render Preview"}
+                      ? "Install chain & render PreviewAudio"
+                      : "Render PreviewAudio"}
                   </button>
                 )}
               </section>

@@ -61,7 +61,7 @@ CORE_GOLDEN_WORKFLOW = {
                 "seed": 7,
             },
         },
-        {"id": "n4", "type": "Preview", "pos": {"x": 720, "y": 0}, "widgets": {}},
+        {"id": "n4", "type": "PreviewAudio", "pos": {"x": 720, "y": 0}, "widgets": {}},
     ],
     "links": [
         {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},

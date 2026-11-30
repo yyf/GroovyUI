@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchSpectrogram, type SpectrogramData } from "../api";
-import SpectrogramMini from "./SpectrogramMini";
+import { fetchCacheMeta, fetchSpectrogram, type SpectrogramData } from "../api";
+import {
+  FULL_VIEW,
+  clampAmpZoom,
+  clampFreqZoom,
+  type ViewWindow,
+} from "../auditionView";
+import SpectrogramMini, { type SpectrogramCell } from "./SpectrogramMini";
 import StatusLeds, { type StatusLedSpec } from "./StatusLeds";
 import WaveformMini from "./WaveformMini";
 import MidiRollMini, { type MidiRollNote } from "./MidiRollMini";
@@ -101,6 +107,12 @@ export default function TransportBar({
   const [spectrogramLoading, setSpectrogramLoading] = useState(false);
   const [spectrogramError, setSpectrogramError] = useState<string | null>(null);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  const [viewWindow, setViewWindow] = useState<ViewWindow>(FULL_VIEW);
+  const [ampZoom, setAmpZoom] = useState(1);
+  const [freqZoom, setFreqZoom] = useState(1);
+  const [sampleRate, setSampleRate] = useState(48_000);
+  const [specCell, setSpecCell] = useState<SpectrogramCell | null>(null);
+  const waveWrapRef = useRef<HTMLDivElement>(null);
   const statusFailed = Boolean(
     statusMessage?.toLowerCase().includes("fail") || statusMessage?.toLowerCase().startsWith("error"),
   );
@@ -263,6 +275,11 @@ export default function TransportBar({
     setSpectrogram(null);
     setSpectrogramError(null);
     setPlaybackError(null);
+    setViewWindow(FULL_VIEW);
+    setAmpZoom(1);
+    setFreqZoom(1);
+    setSpecCell(null);
+    setSampleRate(48_000);
     stopRaf();
     loadedCacheIdRef.current = null;
     loadPromiseRef.current = null;
@@ -307,6 +324,23 @@ export default function TransportBar({
       setPlaybackTime(playheadRatioRef.current * waveformDuration);
     }
   }, [waveformDuration]);
+
+  useEffect(() => {
+    if (!previewUrl || isMidiVisual) return;
+    const cacheId = cacheIdFromPreviewUrl(previewUrl);
+    if (!cacheId) return;
+    let cancelled = false;
+    fetchCacheMeta(cacheId)
+      .then((meta) => {
+        if (cancelled) return;
+        const sr = Number(meta.sample_rate);
+        if (Number.isFinite(sr) && sr > 0) setSampleRate(sr);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [previewUrl, isMidiVisual]);
 
   useEffect(() => {
     if (audioVisualMode !== "spectrogram" || isMidiVisual || !previewUrl) {
@@ -456,6 +490,42 @@ export default function TransportBar({
     return () => window.removeEventListener("keydown", onKey);
   }, [running, togglePlayPause]);
 
+  const stepPlayheadBySamples = useCallback(
+    (deltaSamples: number) => {
+      const dur = timelineDuration();
+      if (!(dur > 0) || !previewUrl || isMidiVisual) return;
+      const sr = Math.max(1, sampleRate);
+      const nextSec = Math.min(dur, Math.max(0, playbackTime + deltaSamples / sr));
+      setPlayheadRatio(nextSec / dur, { commitAudio: true });
+      void ensureBlobLoaded()
+        .then(() => setPlayheadRatio(playheadRatioRef.current, { commitAudio: true }))
+        .catch(() => undefined);
+    },
+    [ensureBlobLoaded, isMidiVisual, playbackTime, previewUrl, sampleRate, setPlayheadRatio, timelineDuration],
+  );
+
+  useEffect(() => {
+    const wrap = waveWrapRef.current;
+    if (!wrap) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      if (!previewUrl || isMidiVisual || running) return;
+      event.preventDefault();
+      const step = event.shiftKey ? Math.max(1, Math.round(sampleRate / 100)) : 1;
+      stepPlayheadBySamples(event.key === "ArrowRight" ? step : -step);
+    };
+    wrap.addEventListener("keydown", onKey);
+    return () => wrap.removeEventListener("keydown", onKey);
+  }, [isMidiVisual, previewUrl, running, sampleRate, stepPlayheadBySamples]);
+
+  const resetAuditionView = useCallback(() => {
+    setViewWindow(FULL_VIEW);
+    setAmpZoom(1);
+    setFreqZoom(1);
+    setSpecCell(null);
+  }, []);
+
   const transportDisabled = running || !hasPreview;
   const canPause = Boolean(previewUrl) && isPlaying && !running;
   const canStop = Boolean(previewUrl) && (isPlaying || playbackProgress > 0) && !running;
@@ -522,7 +592,17 @@ export default function TransportBar({
         </div>
 
         <div className="transport__stage">
-          <div className={["transport__wave-wrap", isMidiVisual ? "transport__wave-wrap--midi" : ""].filter(Boolean).join(" ")}>
+          <div
+            ref={waveWrapRef}
+            className={["transport__wave-wrap", isMidiVisual ? "transport__wave-wrap--midi" : ""].filter(Boolean).join(" ")}
+            tabIndex={hasPreview && !isMidiVisual ? 0 : -1}
+            onPointerDown={() => waveWrapRef.current?.focus()}
+            aria-label={
+              hasPreview && !isMidiVisual
+                ? "Audition display. Scroll plot to zoom time, scroll amplitude/frequency scale to zoom Y. Arrow keys step one sample (Shift+arrow = 10 ms)."
+                : undefined
+            }
+          >
             {!isMidiVisual && previewUrl ? (
               <div className="transport__visual-toggle" role="group" aria-label="Audio visualization mode">
                 <button
@@ -536,11 +616,27 @@ export default function TransportBar({
                 <button
                   type="button"
                   className={audioVisualMode === "spectrogram" ? "active" : undefined}
-                  onClick={() => setAudioVisualMode("spectrogram")}
+                  onClick={() => {
+                    setAudioVisualMode("spectrogram");
+                    setSpecCell(null);
+                  }}
                   title="Spectrogram"
                 >
                   Spec
                 </button>
+                {viewWindow.start > 0 ||
+                viewWindow.end < 1 ||
+                ampZoom > 1.01 ||
+                freqZoom > 1.01 ? (
+                  <button
+                    type="button"
+                    className="transport__visual-reset"
+                    onClick={resetAuditionView}
+                    title="Reset zoom"
+                  >
+                    1:1
+                  </button>
+                ) : null}
               </div>
             ) : null}
             <div className="transport__wave-visual" title={hasPreview ? "Click waveform to set playhead" : undefined}>
@@ -567,7 +663,6 @@ export default function TransportBar({
                       fitContainer
                       className="transport__midi-roll"
                     />
-                    <p className="transport__empty">{emptyHint}</p>
                   </div>
                 )
               ) : previewUrl ? (
@@ -576,7 +671,14 @@ export default function TransportBar({
                     data={spectrogram}
                     progress={playbackProgress}
                     onSeek={handleSeek}
+                    onCellSelect={setSpecCell}
+                    selectedCell={specCell}
+                    onCellClear={() => setSpecCell(null)}
                     fitContainer
+                    viewWindow={viewWindow}
+                    onViewWindowChange={setViewWindow}
+                    freqZoom={freqZoom}
+                    onFreqZoomChange={(z) => setFreqZoom(clampFreqZoom(z))}
                     className="transport__spectrogram"
                   />
                 ) : (
@@ -586,13 +688,17 @@ export default function TransportBar({
                     onSeek={handleSeek}
                     fitContainer
                     showScale
+                    viewWindow={viewWindow}
+                    onViewWindowChange={setViewWindow}
+                    ampZoom={ampZoom}
+                    onAmpZoomChange={(z) => setAmpZoom(clampAmpZoom(z))}
+                    durationSec={displayDuration}
                     className="transport__waveform"
                   />
                 )
               ) : (
                 <div className="transport__wave-empty">
                   <WaveformMini peaks={[]} fitContainer className="transport__waveform" />
-                  <p className="transport__empty">{emptyHint}</p>
                 </div>
               )}
               {hasPreview && !isMidiVisual && audioVisualMode === "spectrogram" && spectrogramLoading ? (
@@ -602,14 +708,24 @@ export default function TransportBar({
                 <div className="transport__visual-error">{spectrogramError}</div>
               ) : null}
             </div>
-            {hasPreview ? (
-              <div className="transport__time-tag" aria-live="off">
-                <span className="transport__time-current">{formatTimeTag(playbackTime)}</span>
-                <span className="transport__time-sep">/</span>
-                <span className="transport__time-duration">{formatTimeTag(displayDuration)}</span>
-              </div>
-            ) : null}
-            {statusLine ? <div className="transport__status-overlay">{statusLine}</div> : null}
+            <div className="transport__wave-meta">
+              {hasPreview ? (
+                <div className="transport__time-tag" aria-live="off">
+                  <span className="transport__time-current">{formatTimeTag(playbackTime)}</span>
+                  <span className="transport__time-sep">/</span>
+                  <span className="transport__time-duration">{formatTimeTag(displayDuration)}</span>
+                  {!isMidiVisual ? (
+                    <span className="transport__sample-tag" title="Sample index at playhead">
+                      {" "}
+                      · n={Math.round(playbackTime * sampleRate)}
+                    </span>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="transport__empty">{emptyHint}</p>
+              )}
+              {statusLine ? <div className="transport__status-meta">{statusLine}</div> : null}
+            </div>
             {playbackError ? (
               <div className="transport__playback-error" role="alert">
                 <span>{playbackError}</span>

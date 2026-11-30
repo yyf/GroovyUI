@@ -276,7 +276,7 @@ export function parallelBranchRanks(count: number): number[] {
  * Score 0 = stay on the growing signal lane (Denoise, Normalize, Mix, …).
  */
 function parallelSortScore(type: string): number {
-  if (type === "Preview" || type === "PreviewImage" || type === "PreviewVideo") return -1;
+  if (type === "PreviewAudio" || type === "PreviewImage" || type === "PreviewVideo") return -1;
   if (type === "SaveAudio") return 1;
   return 0;
 }

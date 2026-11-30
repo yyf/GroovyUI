@@ -23,7 +23,7 @@ describe("lineageFromEntry", () => {
       root_cache_id: "out",
       nodes: [
         { cache_id: "src", node: { node_id: "n1", node_type: "LoadAudio" } },
-        { cache_id: "out", node: { node_id: "n2", node_type: "Preview" } },
+        { cache_id: "out", node: { node_id: "n2", node_type: "PreviewAudio" } },
       ],
       edges: [{ from_cache_id: "src", to_cache_id: "out" }],
     };
@@ -45,7 +45,7 @@ describe("lineageFromEntry", () => {
       chain: [
         {
           cache_id: "c3",
-          node: { node_id: "n3", node_type: "Preview" },
+          node: { node_id: "n3", node_type: "PreviewAudio" },
           contribution: { class: "human_edited" },
         },
         {
@@ -89,7 +89,7 @@ describe("layoutProvenanceGraph", () => {
         },
         {
           cache_id: "c3",
-          node: { node_id: "n3", node_type: "Preview" },
+          node: { node_id: "n3", node_type: "PreviewAudio" },
           contribution: { class: "human_edited" },
         },
       ],

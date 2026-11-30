@@ -75,7 +75,7 @@ def test_binaural_and_atmos_templates_via_executor(tmp_path: Path) -> None:
                     "pos": {"x": 200, "y": 0},
                     "widgets": {"model": "hrtf-binaural-v0", "strength": 0.4},
                 },
-                {"id": "n3", "type": "Preview", "pos": {"x": 400, "y": 0}, "widgets": {}},
+                {"id": "n3", "type": "PreviewAudio", "pos": {"x": 400, "y": 0}, "widgets": {}},
             ],
             "links": [
                 {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},
@@ -109,7 +109,7 @@ def test_binaural_and_atmos_templates_via_executor(tmp_path: Path) -> None:
                     "pos": {"x": 400, "y": 0},
                     "widgets": {"layout": "stereo"},
                 },
-                {"id": "n4", "type": "Preview", "pos": {"x": 600, "y": 0}, "widgets": {}},
+                {"id": "n4", "type": "PreviewAudio", "pos": {"x": 600, "y": 0}, "widgets": {}},
             ],
             "links": [
                 {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},

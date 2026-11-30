@@ -28,7 +28,7 @@ export function applyModelSwaps(
 
 /** Select one listenable Preview sink so first audition does not render unrelated exports. */
 export function resolveFastPathPreviewTarget(workflow: Workflow): string | null {
-  const previews = workflow.nodes.filter((node) => node.type === "Preview");
+  const previews = workflow.nodes.filter((node) => node.type === "PreviewAudio");
   const audioPreview = previews.find((preview) =>
     workflow.links.some(
       (link) => link.to[0] === preview.id && link.type === "AUDIO",

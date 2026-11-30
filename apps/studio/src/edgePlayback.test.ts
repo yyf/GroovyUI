@@ -15,7 +15,7 @@ function chainWorkflow(): Workflow {
     nodes: [
       { id: "n1", type: "LoadAudio", pos: { x: 0, y: 0 }, widgets: {} },
       { id: "n2", type: "Normalize", pos: { x: 200, y: 0 }, widgets: {} },
-      { id: "n3", type: "Preview", pos: { x: 400, y: 0 }, widgets: {} },
+      { id: "n3", type: "PreviewAudio", pos: { x: 400, y: 0 }, widgets: {} },
     ],
     links: [
       { id: "l1", from: ["n1", 0], to: ["n2", 0], type: "AUDIO" },

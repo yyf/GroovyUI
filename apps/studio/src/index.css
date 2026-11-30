@@ -2975,12 +2975,90 @@ body {
   gap: 0;
 }
 
+.waveform-mini--with-time {
+  height: auto;
+  min-height: 48px;
+  grid-template-rows: minmax(40px, 1fr) 18px;
+  overflow: visible;
+}
+
+.waveform-mini--with-scale.waveform-mini--with-time {
+  display: grid;
+  grid-template-columns: var(--transport-yaxis-width, 40px) minmax(0, 1fr);
+  grid-template-rows: minmax(40px, 1fr) 18px;
+}
+
+.waveform-mini__scale-wrap {
+  grid-row: 1;
+  grid-column: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.waveform-mini--with-time .waveform-mini__plot {
+  grid-row: 1;
+  grid-column: 2;
+  min-height: 40px;
+  height: 100%;
+}
+
+.waveform-mini--with-scale.waveform-mini--with-time .waveform-mini__plot {
+  grid-column: 2;
+}
+
+.waveform-mini:not(.waveform-mini--with-scale).waveform-mini--with-time .waveform-mini__plot {
+  grid-column: 1 / -1;
+}
+
+.waveform-mini__time-gutter {
+  grid-row: 2;
+  grid-column: 1;
+  background: #080808;
+  border-top: 1px solid var(--border-dim);
+  border-right: 1px solid var(--border-dim);
+}
+
+.waveform-mini__time-wrap {
+  grid-row: 2;
+  grid-column: 2;
+  min-width: 0;
+  border-top: 1px solid var(--border-dim);
+  background: #080808;
+}
+
+.waveform-mini:not(.waveform-mini--with-scale) .waveform-mini__time-wrap {
+  grid-column: 1 / -1;
+}
+
+.waveform-mini__time-axis {
+  position: relative;
+  height: 18px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.waveform-mini__time-tick {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  color: #6b7280;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
 .waveform-mini__scale {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
+  height: 100%;
+  min-height: 40px;
   padding: 4px 4px 4px 2px;
   font-size: 9px;
   line-height: 1;
@@ -3079,6 +3157,61 @@ body {
   overflow: hidden;
 }
 
+.spectrogram-mini--with-time {
+  grid-template-rows: minmax(0, 1fr) 18px;
+  overflow: visible;
+  min-height: 90px;
+}
+
+.spectrogram-mini__scale-wrap {
+  grid-row: 1;
+  grid-column: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.spectrogram-mini--with-time .spectrogram-mini__plot {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.spectrogram-mini__time-gutter {
+  grid-row: 2;
+  grid-column: 1;
+  background: #080808;
+  border-top: 1px solid var(--border-dim);
+  border-right: 1px solid var(--border-dim);
+}
+
+.spectrogram-mini__time-wrap {
+  grid-row: 2;
+  grid-column: 2;
+  min-width: 0;
+  border-top: 1px solid var(--border-dim);
+  background: #080808;
+}
+
+.spectrogram-mini__time-axis {
+  position: relative;
+  height: 18px;
+  width: 100%;
+  overflow: hidden;
+}
+
+.spectrogram-mini__time-tick {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: 9px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-mono);
+  color: #6b7280;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
 .spectrogram-mini--empty {
   height: 48px;
   background: var(--bg-canvas);
@@ -3092,6 +3225,8 @@ body {
   flex-direction: column;
   justify-content: space-between;
   align-items: flex-end;
+  height: 100%;
+  min-height: 48px;
   padding: 4px 4px 4px 2px;
   font-size: 9px;
   line-height: 1;
@@ -3141,6 +3276,86 @@ body {
 
 .spectrogram-mini--seekable .spectrogram-mini__plot {
   cursor: pointer;
+}
+
+.curve-compare {
+  margin: 0;
+  min-width: 0;
+}
+
+.curve-compare--empty {
+  height: 52px;
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-rule);
+}
+
+.curve-compare__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.curve-compare__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 0;
+}
+
+.curve-compare__swatch--a {
+  background: #ff002b;
+}
+
+.curve-compare__swatch--b {
+  background: #5b8def;
+}
+
+.curve-compare__label {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.curve-compare__svg {
+  display: block;
+  width: 100%;
+  height: 120px;
+  background: #080808;
+  border: 1px solid var(--border-dim);
+}
+
+.curve-compare__grid {
+  stroke: #222;
+  stroke-width: 1;
+}
+
+.curve-compare__path--a {
+  stroke: #ff002b;
+  stroke-width: 2;
+}
+
+.curve-compare__path--b {
+  stroke: #5b8def;
+  stroke-width: 2;
+}
+
+.curve-compare__dot--a {
+  fill: #ff002b;
+}
+
+.curve-compare__dot--b {
+  fill: #5b8def;
+}
+
+.curve-compare__meta {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .waveform-compare {
@@ -4547,15 +4762,22 @@ body {
 .transport__wave-wrap {
   position: relative;
   flex: 1;
-  min-height: 72px;
+  min-height: 96px;
   display: flex;
   flex-direction: column;
+  outline: none;
+}
+
+.transport__wave-wrap:focus,
+.transport__wave-wrap:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .transport__wave-visual {
   position: relative;
   flex: 1;
-  min-height: 72px;
+  min-height: 88px;
   width: 100%;
   display: flex;
   align-items: stretch;
@@ -4603,6 +4825,71 @@ body {
 
 .transport__visual-toggle button:hover:not(.active) {
   color: #e5e7eb;
+}
+
+.transport__visual-reset {
+  border-left: 1px solid var(--border-dim) !important;
+  color: #d1d5db !important;
+}
+
+.transport__sample-tag {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.spectrogram-mini__cell-mark {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.spectrogram-mini__cell-cross {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.65);
+  background: transparent;
+}
+
+.spectrogram-mini__cell-label {
+  position: absolute;
+  top: 10px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(280px, 70vw);
+  padding: 3px 6px;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: #e5e7eb;
+  white-space: nowrap;
+  background: rgba(8, 8, 8, 0.92);
+  border: 1px solid var(--border-dim);
+  pointer-events: auto;
+}
+
+.spectrogram-mini__cell-label--left {
+  left: auto;
+  right: 8px;
+}
+
+.spectrogram-mini__cell-label--above {
+  top: auto;
+  bottom: 10px;
+}
+
+.spectrogram-mini__cell-label button {
+  border: 0;
+  background: transparent;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 1;
 }
 
 .transport__visual-loading {
@@ -4889,40 +5176,54 @@ body {
   pointer-events: none;
 }
 
-.transport__wave-empty .transport__empty {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+.transport__wave-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+  padding: 4px 0 0;
+  margin-left: var(--transport-yaxis-width, 40px);
+  border-top: 0;
+}
+
+.transport__wave-meta .transport__empty {
   margin: 0;
-  pointer-events: none;
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transport__status-meta {
+  flex-shrink: 0;
+  max-width: 55%;
+  text-align: right;
+}
+
+.transport__status-meta .transport__status {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: right;
 }
 
 .transport__time-tag {
-  position: absolute;
-  /* Same inset for waveform / spectrogram / MIDI — right of shared y-axis column. */
-  left: calc(var(--transport-yaxis-width, 40px) + 8px);
-  bottom: 6px;
   display: flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  min-width: 0;
+  padding: 0;
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
-  background: rgba(5, 5, 5, 0.72);
-  border: 1px solid var(--border-dim);
-  border-radius: 0;
+  background: transparent;
+  border: 0;
   pointer-events: none;
-  z-index: 2;
-}
-
-/* MIDI: keep timecode in the plot (top-left), clear of footer zoom controls on the right. */
-.transport__wave-wrap--midi .transport__time-tag {
-  top: 6px;
-  bottom: auto;
-  right: auto;
 }
 
 .transport__time-current {
@@ -4931,22 +5232,6 @@ body {
 
 .transport__time-sep {
   color: var(--text-muted);
-}
-
-.transport__status-overlay {
-  position: absolute;
-  right: 8px;
-  bottom: 6px;
-  pointer-events: none;
-}
-
-.transport__status-overlay .transport__status {
-  margin: 0;
-  padding: 2px 6px;
-  background: rgba(5, 5, 5, 0.72);
-  border: 1px solid var(--border-dim);
-  border-radius: 0;
-  text-align: right;
 }
 
 .transport__playback-error {
@@ -6653,6 +6938,24 @@ body {
   align-items: flex-start;
   gap: 6px;
   position: relative;
+}
+
+.param-stepped__select {
+  width: 100%;
+  border: 1px solid var(--border-silver);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  padding: 6px 8px;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.param-stepped__select:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .param-stepped__label {

@@ -241,6 +241,9 @@ export const STANDARD_MODE_NODE_TYPES = [
   "TranslateText",
   "VoiceConvert",
   "WhisperSTT",
+  // Channel I/O (pair): visible in Core without studio-dev mode
+  "ChannelMerge",
+  "ChannelSplit",
 ] as const;
 
 /**

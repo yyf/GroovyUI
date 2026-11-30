@@ -74,7 +74,7 @@ def test_provenance_chain_has_parents(project_dir: Path) -> None:
     preview_id = result.outputs["n4"]["cache_id"]
     chain = build_lineage_chain(executor.cache, preview_id)
     assert len(chain) >= 2
-    assert chain[0]["node"]["node_type"] in {"Normalize", "Preview"}
+    assert chain[0]["node"]["node_type"] in {"Normalize", "PreviewAudio"}
     disclosure = disclosure_summary(chain)
     assert "AI" in disclosure or "ai" in disclosure.lower()
 

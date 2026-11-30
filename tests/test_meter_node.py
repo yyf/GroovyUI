@@ -113,7 +113,7 @@ def test_meter_node_via_executor(tmp_path: Path) -> None:
                 "pos": {"x": 200, "y": 0},
                 "widgets": {"layout": "auto", "edge_fraction": 0.05},
             },
-            {"id": "n3", "type": "Preview", "pos": {"x": 400, "y": 0}, "widgets": {}},
+            {"id": "n3", "type": "PreviewAudio", "pos": {"x": 400, "y": 0}, "widgets": {}},
         ],
         "links": [
             {"id": "l1", "from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"},

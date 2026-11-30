@@ -134,10 +134,21 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
         },
     },
     "GenerateSpeech": {
-        "description": "Synthesize speech from a text prompt using a TTS model. Wire reference_audio for zero-shot voice cloning (F5-TTS / GPT-SoVITS).",
+        "description": (
+            "Synthesize speech from a text prompt using a TTS model. "
+            "Wire reference_audio for zero-shot voice cloning (F5-TTS / GPT-SoVITS). "
+            "Second outlet is an optional GENERATE_LOG for SaveGenerateLog."
+        ),
         "inputs": {
             "transcript": "Optional TEXT wire; overrides the local text widget when connected.",
             "reference_audio": "Optional speaker reference clip for clone models (F5-TTS, GPT-SoVITS).",
+        },
+        "outputs": {
+            "audio": "Synthesized AUDIO.",
+            "log": (
+                "Optional GENERATE_LOG: transcript, timing, model config, hardware — "
+                "wire to SaveGenerateLog."
+            ),
         },
         "widgets": {
             "model": "Text-to-speech model (Kokoro for plain speech; F5-TTS / GPT-SoVITS for cloning).",
@@ -145,6 +156,7 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
             "language": "ISO 639-1 for Kokoro (en, zh, es, fr, ja…). Mandarin = zh (needs misaki[zh]).",
             "voice": "Optional Kokoro voice id (e.g. zf_xiaobei). Empty = language default.",
             "seed": "Random seed (−1 = random).",
+            "reference_text": "Transcript of the reference clip when cloning.",
         },
     },
     "VoiceConvert": {
@@ -196,7 +208,10 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
         },
     },
     "GenerateAudio": {
-        "description": "Generate music or soundscapes from a text prompt (optional MIDI conditioning).",
+        "description": (
+            "Generate music or soundscapes from a text prompt (optional MIDI conditioning). "
+            "Second outlet is an optional GENERATE_LOG for SaveGenerateLog."
+        ),
         "inputs": {
             "text": "Style / sound prompt (TEXT). When wired, overrides the local prompt widget.",
             "lyrics": "Optional lyrics (TEXT). ACE-Step: [verse] / [chorus]; leave empty for instrumental.",
@@ -208,6 +223,13 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
                 "Optional source clip. ACE-Step Real: identity-preserving cover — "
                 "src_audio (structure) + reference timbre from this clip; prompt restyles. "
                 "Duration matches the source. MusicGen Melody uses MIDIToAudio instead."
+            ),
+        },
+        "outputs": {
+            "audio": "Generated AUDIO clip.",
+            "log": (
+                "Optional GENERATE_LOG: prompt, timing, model config, hardware — "
+                "wire to SaveGenerateLog."
             ),
         },
         "widgets": {
@@ -271,11 +293,14 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
     },
     "SaveGenerateLog": {
         "description": (
-            "Export a GenerateVideo / GenerateImage / GenerateMidi GENERATE_LOG as "
-            "timestamped JSON (behavior, performance, hardware)."
+            "Export a Generate* GENERATE_LOG as timestamped JSON "
+            "(behavior, performance, hardware)."
         ),
         "inputs": {
-            "log": "GENERATE_LOG from GenerateVideo / GenerateImage / GenerateMidi .log.",
+            "log": (
+                "GENERATE_LOG from GenerateAudio / GenerateSpeech / GenerateVideo / "
+                "GenerateImage / GenerateMidi .log."
+            ),
         },
         "widgets": {
             "path": "Folder under the project (e.g. exports).",
@@ -563,6 +588,22 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
             "wet_end": "Wet mix at the end (1 = fully granulated).",
             "seed": "RNG seed for scatter/pitch/pan (fixed seed → repeatable cloud).",
         },
+    },
+    "ChannelSplit": {
+        "summary": (
+            "Demux multichannel AUDIO into mono outlets. Stereo → clear L / R true-mono; "
+            "up to 8 planes (ch2…ch7). Pair of ChannelMerge. Unused higher outs are silent."
+        ),
+        "inputs": {"audio": "Stereo or multichannel AUDIO (plane order = PCM rows)."},
+        "outputs": {
+            "L": "Mono left (or ch0).",
+            "R": "Mono right (or ch1).",
+            "ch2": "Mono plane 2 (silent if input has fewer channels).",
+        },
+        "tips": [
+            "Wire GenerateAudio / Mix stereo directly into ChannelSplit for L/R inspect.",
+            "LoadAudio stereo already emits masked MULTI outs — merge first if you need a true stereo buffer then re-split.",
+        ],
     },
     "ChannelConvert": {
         "description": "Explicit upmix or downmix between channel layouts (ITU-R BS.775 for 5.1→stereo).",
