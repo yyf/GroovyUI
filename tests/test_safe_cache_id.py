@@ -15,6 +15,11 @@ def test_safe_cache_id_accepts_uuid4() -> None:
     assert safe_cache_id(cid) == cid
 
 
+@pytest.mark.parametrize("ok", ["left", "right", "a", "mix-1", "n2"])
+def test_safe_cache_id_accepts_short_fixture_ids(ok: str) -> None:
+    assert safe_cache_id(ok) == ok
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -24,8 +29,8 @@ def test_safe_cache_id_accepts_uuid4() -> None:
         "foo/bar",
         r"foo\bar",
         "..",
-        "short",
         "has space-xxxxxxxx",
+        "-leading-hyphen",
     ],
 )
 def test_safe_cache_id_rejects_traversal(bad: str) -> None:

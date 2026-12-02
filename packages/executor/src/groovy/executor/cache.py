@@ -18,8 +18,8 @@ from groovy.executor.trajectory import TrajectoryBuffer
 from groovy.executor.image import ImageClip
 from groovy.executor.video import VideoClip
 
-# uuid4 + similar artifact ids (hex / underscore); reject path separators and ``..``.
-_SAFE_CACHE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
+# uuid4, short fixture ids (e.g. left/right), and similar; reject path separators / ``..``.
+_SAFE_CACHE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$")
 
 
 def safe_cache_id(cache_id: str) -> str:
