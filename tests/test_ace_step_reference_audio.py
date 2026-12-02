@@ -75,6 +75,34 @@ def test_ace_step_cover_strength_default(monkeypatch) -> None:
         reference_sample_rate=48_000,
     )
     assert pipe.call_args.kwargs["audio_cover_strength"] == 0.92
+    # Mono demux / silent-video fallback must upmix — ACE VAE is stereo-only.
+    assert tuple(pipe.call_args.kwargs["src_audio"].shape) == (2, 48_000)
+
+
+def test_ace_step_cover_upmixes_mono_reference(monkeypatch) -> None:
+    from groovy.nodes.ai.backends import ace_step_runner as runner
+
+    pipe = MagicMock()
+    pipe.sample_rate = 48_000
+    pipe.return_value = SimpleNamespace(
+        audios=[np.zeros((2, 24_000), dtype=np.float32)]
+    )
+    monkeypatch.setattr(runner, "_load_pipeline", lambda _hf: (pipe, "cpu"))
+    _stub_torch_free_cover(monkeypatch, runner)
+    mono = np.linspace(-0.1, 0.1, 24_000, dtype=np.float32).reshape(1, -1)
+    runner.generate_from_text(
+        "cover mono",
+        sample_rate=48_000,
+        model_id="ace-step-1.5-sft",
+        seconds_total=0.5,
+        reference_pcm=mono,
+        reference_sample_rate=48_000,
+        audio_cover_strength=0.18,
+    )
+    src = pipe.call_args.kwargs["src_audio"]
+    assert src.shape == (2, 24_000)
+    np.testing.assert_allclose(src[0], mono[0], rtol=1e-5, atol=1e-6)
+    np.testing.assert_allclose(src[1], mono[0], rtol=1e-5, atol=1e-6)
 
 
 def test_ace_step_generate_text2music_without_reference(monkeypatch) -> None:

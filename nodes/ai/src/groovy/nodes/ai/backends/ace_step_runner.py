@@ -345,12 +345,26 @@ def _unload_lora(pipe: object) -> None:
             pass
 
 
+def _ensure_stereo_planar(pcm: np.ndarray) -> np.ndarray:
+    """ACE-Step VAE is stereo-only (``audio_channels=2``); upmix / fold to 2ch planar."""
+    arr = np.asarray(pcm, dtype=np.float32)
+    if arr.ndim == 1:
+        arr = arr.reshape(1, -1)
+    if arr.shape[0] == 1:
+        return np.ascontiguousarray(np.repeat(arr, 2, axis=0))
+    if arr.shape[0] == 2:
+        return np.ascontiguousarray(arr)
+    # >2ch: fold to stereo mid (L=R=mean) so cover encode still runs.
+    mid = np.mean(arr, axis=0, keepdims=True).astype(np.float32)
+    return np.ascontiguousarray(np.repeat(mid, 2, axis=0))
+
+
 def _pcm_to_48k_planar(
     reference_pcm: np.ndarray,
     *,
     reference_sample_rate: int,
 ) -> np.ndarray:
-    """Resample/normalize planar PCM to float32 ``[channels, samples]`` @ 48 kHz."""
+    """Resample/normalize planar PCM to float32 ``[2, samples]`` @ 48 kHz."""
     pcm = np.asarray(reference_pcm, dtype=np.float32)
     if pcm.ndim == 1:
         pcm = pcm.reshape(1, -1)
@@ -364,7 +378,7 @@ def _pcm_to_48k_planar(
     peak = float(np.max(np.abs(pcm))) if pcm.size else 0.0
     if peak > 1.0:
         pcm = pcm / peak
-    return np.ascontiguousarray(pcm)
+    return _ensure_stereo_planar(pcm)
 
 
 def _loop_pad_planar(pcm: np.ndarray, *, target_frames: int) -> np.ndarray:

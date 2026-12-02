@@ -174,7 +174,18 @@ def _validate_required_output(
     if not output:
         return [f"{node_id}: missing output (expected {expected_type})"]
     if output.get("type") != expected_type:
-        return [f"{node_id}: expected {expected_type}, got {output.get('type')}"]
+        # SaveVideo is MULTI (STRING path + PING done); treat STRING slot as the contract.
+        if expected_type == "STRING" and output.get("type") == "MULTI":
+            slots = output.get("outputs") or []
+            string_slot = next(
+                (slot for slot in slots if slot.get("type") == "STRING" and slot.get("path")),
+                None,
+            )
+            if string_slot is None:
+                return [f"{node_id}: expected STRING, got MULTI without path slot"]
+            output = string_slot
+        else:
+            return [f"{node_id}: expected {expected_type}, got {output.get('type')}"]
     if expected_type == "AUDIO":
         if int(output.get("frame_count") or 0) <= 0:
             errors.append(f"{node_id}: zero-length PCM")

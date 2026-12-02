@@ -521,11 +521,34 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
         },
     },
     "SaveVideo": {
-        "description": "Copy a VIDEO clip into the project exports folder.",
+        "description": (
+            "Copy a VIDEO clip into the project exports folder. "
+            "Second outlet is a PING (done) for BatchPrompt advance between offline renders."
+        ),
         "inputs": {"video": "VIDEO clip to export (typically from PreviewVideo or MuxVideo)."},
+        "outputs": {
+            "path": "Project-relative export path (STRING).",
+            "done": "PING fired after a successful write — wire to BatchPrompt.advance.",
+        },
         "widgets": {
             "path": "Folder under the project (e.g. exports).",
             "filename": "Base file name; a UTC timestamp is appended when written.",
+        },
+    },
+    "BatchPrompt": {
+        "description": (
+            "Fixed prompt list for offline A/B (rescore, cover explores). "
+            "Wire text → GenerateAudio; wire SaveVideo.done → advance so Render saves one video per prompt. "
+            "LED: ready / processing / done / warning. Not a live bang bus — batch is outer offline executes."
+        ),
+        "inputs": {
+            "advance": "PING from SaveVideo.done — declares the prompt-batch loop (orchestration edge).",
+        },
+        "outputs": {"text": "Active prompt TEXT for the current index."},
+        "widgets": {
+            "prompts": "Prompt list. Separate with a --- line (or one prompt per line).",
+            "index": "Active prompt index (batch loop updates this).",
+            "led": "Batch LED state: ready | processing | done | warning.",
         },
     },
     "Note": {

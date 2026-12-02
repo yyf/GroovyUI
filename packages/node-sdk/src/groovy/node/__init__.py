@@ -90,6 +90,7 @@ class GroovyNode:
                         "VIDEO",
                         "IMAGE",
                         "GENERATE_LOG",
+                        "PING",
                     }:
                         input_sockets.append(
                             {

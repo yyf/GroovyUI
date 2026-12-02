@@ -110,11 +110,11 @@ export default function StudioTopBar({
             type="button"
             className={`top-bar__tool${complianceWarnings > 0 ? " top-bar__tool--warn" : ""}`}
             onClick={onCompliance}
-            title="License, provenance, authenticity, and disclosure (⌘C / Ctrl+C)"
-            aria-keyshortcuts="Meta+C Control+C"
+            title="License, provenance, authenticity, and disclosure (⌘E / Ctrl+E)"
+            aria-keyshortcuts="Meta+E Control+E"
           >
             Compliance{complianceWarnings > 0 ? ` (${complianceWarnings})` : ""}
-            <kbd className="workflow-generate__kbd">⌘C</kbd>
+            <kbd className="workflow-generate__kbd">⌘E</kbd>
           </button>
           <button
             type="button"

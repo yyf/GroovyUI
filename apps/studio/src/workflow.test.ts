@@ -216,6 +216,71 @@ describe("nodeModelHint", () => {
   });
 });
 
+describe("BatchPrompt helpers", () => {
+  it("parses --- separators and finds SaveVideo→BatchPrompt ping driver", async () => {
+    const {
+      parseBatchPrompts,
+      findPromptBatchDriver,
+      pingLinkIdsForBatch,
+      batchPromptPanes,
+      savedFilePath,
+      workflowToFlowEdges,
+      isWireableInput,
+      layoutWorkflowNodes,
+    } = await import("./workflow");
+    expect(parseBatchPrompts("a\n---\nb\nc")).toEqual(["a", "b\nc"]);
+    // Optional PING must stay wireable or the advance handle is stripped from schema.
+    expect(isWireableInput({ type: "PING", optional: true })).toBe(true);
+    const workflow = {
+      schema_version: "1.0.0",
+      groovy_version: "0.1.0",
+      id: "w",
+      metadata: { title: "t" },
+      groups: [],
+      nodes: [
+        {
+          id: "bp",
+          type: "BatchPrompt",
+          pos: { x: 0, y: 0 },
+          widgets: { prompts: "alpha\n---\nbeta", index: 1, led: "processing" },
+        },
+        { id: "sv", type: "SaveVideo", pos: { x: 200, y: 0 }, widgets: {} },
+        { id: "pv", type: "PreviewVideo", pos: { x: 100, y: 0 }, widgets: {} },
+      ],
+      links: [
+        { id: "l-v", from: ["pv", 0], to: ["sv", 0], type: "VIDEO" },
+        { id: "l-ping", from: ["sv", 1], to: ["bp", 0], type: "PING" },
+      ],
+    };
+    expect(findPromptBatchDriver(workflow as never)).toBe("bp");
+    expect(pingLinkIdsForBatch(workflow as never, "bp")).toEqual(["l-ping"]);
+    expect(estimateNodeSize(workflow.nodes[0]!)).toEqual({ width: 236, height: 280 });
+    const { workflowToFlowNodes } = await import("./workflow");
+    const flowBp = workflowToFlowNodes(workflow as never, {}).find((n) => n.id === "bp");
+    expect(flowBp?.style).toEqual({ width: 236, height: 280 });
+    const panes = batchPromptPanes(workflow.nodes[0]!);
+    expect(panes?.map((p) => p.state)).toEqual(["done", "active"]);
+    const edges = workflowToFlowEdges(workflow as never, new Set(), new Set(["l-ping"]));
+    const pingEdge = edges.find((edge) => edge.id === "l-ping");
+    expect(pingEdge?.className).toContain("groovy-edge--ping-flash");
+    expect(pingEdge?.animated).toBe(true);
+    // Layout must ignore PING feedback or BatchPrompt is pushed to a huge layer.
+    const laid = layoutWorkflowNodes(workflow as never);
+    const bpX = laid.nodes.find((n) => n.id === "bp")!.pos!.x;
+    const svX = laid.nodes.find((n) => n.id === "sv")!.pos!.x;
+    expect(Math.abs(bpX - svX)).toBeLessThan(800);
+    expect(
+      savedFilePath({
+        type: "MULTI",
+        outputs: [
+          { type: "STRING", path: "exports/a.mp4", provenance_path: "exports/a.provenance.json" },
+          { type: "PING", fired: true },
+        ],
+      }),
+    ).toBe("exports/a.mp4");
+  });
+});
+
 describe("previewTextSnippet", () => {
   it("returns null for empty text", () => {
     expect(previewTextSnippet({ type: "AUDIO", cache_id: "x" })).toBeNull();
@@ -369,6 +434,60 @@ describe("previewTextSnippet", () => {
       previewImageWidth: 240,
       previewImageHeight: 240,
     });
+  });
+
+  it("normalizes PreviewVideo playlists and finds SaveVideo preview targets", async () => {
+    const {
+      normalizePreviewVideoClips,
+      cyclePreviewClipIndex,
+      previewVideoIdsForSaveVideo,
+      appendPreviewVideoClip,
+      setPreviewVideoClips,
+      resolvePreviewVideoClips,
+      previewClipLabelForPrompt,
+    } = await import("./workflow");
+    expect(normalizePreviewVideoClips(null, "a.mp4")).toEqual([{ path: "a.mp4" }]);
+    expect(cyclePreviewClipIndex(0, 3, 1)).toBe(1);
+    expect(cyclePreviewClipIndex(2, 3, 1)).toBe(0);
+    expect(cyclePreviewClipIndex(0, 3, -1)).toBe(2);
+    expect(previewClipLabelForPrompt(2, "rainy neon megastation pulse")).toMatch(/^p02 · /);
+
+    let workflow: Workflow = {
+      version: 1,
+      metadata: { title: "clips" },
+      nodes: [
+        { id: "mux", type: "MuxVideo", pos: { x: 0, y: 0 }, widgets: {} },
+        { id: "pv", type: "PreviewVideo", pos: { x: 200, y: 0 }, widgets: {} },
+        { id: "sv", type: "SaveVideo", pos: { x: 400, y: 0 }, widgets: {} },
+      ],
+      links: [
+        { id: "l0", from: ["mux", 0], to: ["pv", 0], type: "VIDEO" },
+        { id: "l1", from: ["pv", 0], to: ["sv", 0], type: "VIDEO" },
+      ],
+      groups: [],
+    };
+    expect(previewVideoIdsForSaveVideo(workflow, "sv")).toEqual(["pv"]);
+    workflow = setPreviewVideoClips(workflow, ["pv"], [], 0);
+    workflow = appendPreviewVideoClip(workflow, ["pv"], {
+      path: "exports/a-p00.mp4",
+      label: "p00 · first",
+      audio_cache_id: "cache-a",
+    });
+    workflow = appendPreviewVideoClip(workflow, ["pv"], {
+      path: "exports/a-p01.mp4",
+      label: "p01 · second",
+      audio_cache_id: "cache-b",
+    });
+    const pv = workflow.nodes.find((n) => n.id === "pv")!;
+    expect(resolvePreviewVideoClips(pv)).toHaveLength(2);
+    expect(pv.widgets.preview_clip_index).toBe(1);
+    const {
+      resolvePreviewVideoAuditionPath,
+      resolvePreviewVideoAuditionCacheId,
+    } = await import("./workflow");
+    expect(resolvePreviewVideoAuditionPath(pv)).toBe("exports/a-p01.mp4");
+    expect(resolvePreviewVideoAuditionCacheId(pv, null, "fallback")).toBe("cache-b");
+    expect(resolvePreviewVideoAuditionCacheId(pv, null, "fallback")).not.toBe("fallback");
   });
 
   it("attaches previewVideoPath on PreviewVideo VIDEO outputs", () => {
@@ -1753,6 +1872,29 @@ describe("resolveRenderAllTargets", () => {
       groups: [],
     };
     expect(resolveRenderAllTargets(workflow).sort()).toEqual(["n1", "n2"]);
+  });
+
+  it("keeps SaveVideo as a terminal when only a PING feedback edge leaves it", () => {
+    const workflow: Workflow = {
+      version: 1,
+      metadata: { title: "batch-ping" },
+      nodes: [
+        { id: "mux", type: "MuxVideo", pos: { x: 0, y: 0 }, widgets: {} },
+        { id: "sv", type: "SaveVideo", pos: { x: 200, y: 0 }, widgets: {} },
+        { id: "bp", type: "BatchPrompt", pos: { x: 200, y: 120 }, widgets: { prompts: "a" } },
+        { id: "note", type: "Note", pos: { x: -100, y: 0 }, widgets: { text: "guide" } },
+      ],
+      links: [
+        { id: "l0", from: ["mux", 0], to: ["sv", 0], type: "VIDEO" },
+        { id: "l-ping", from: ["sv", 1], to: ["bp", 0], type: "PING" },
+      ],
+      groups: [],
+    };
+    const targets = resolveRenderAllTargets(workflow);
+    expect(targets).toContain("sv");
+    expect(targets).toContain("bp");
+    expect(targets).not.toContain("note");
+    expect(targets).not.toContain("mux");
   });
 });
 

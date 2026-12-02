@@ -31,6 +31,8 @@ export const SOCKET_TYPE_COLORS: Record<string, string> = {
   VIDEO: "#5b8def",
   IMAGE: "#c4a35a",
   GENERATE_LOG: "#9b7bb8",
+  PING: "#3d9e6f",
+  STRING: "#8a8a8a",
 };
 
 export function socketTypeClass(type: string): string {

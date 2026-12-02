@@ -37,8 +37,18 @@ export type GroovyNodeData = {
   cornerLabel?: string;
   /** Truncated TEXT output shown on-node (Preview / Whisper / Prompt). */
   previewText?: string;
+  /** BatchPrompt LED: ready | processing | done | warning. */
+  batchLed?: "ready" | "processing" | "done" | "warning";
+  /** BatchPrompt progress chip, e.g. 2/5. */
+  batchProgress?: string;
+  /** BatchPrompt per-prompt panes (edge lit when processed). */
+  batchPanes?: { index: number; text: string; state: "pending" | "active" | "done" | "warning" }[];
   /** Project-relative muxed VIDEO path for on-node player (PreviewVideo only). */
   previewVideoPath?: string;
+  /** Playlist for multi-take PreviewVideo review (batch exports, folders, …). */
+  previewVideoClips?: { path: string; label?: string }[];
+  /** Active index into previewVideoClips. */
+  previewClipIndex?: number;
   /** Aspect-locked on-canvas video panel size (PreviewVideo). */
   previewVideoWidth?: number;
   previewVideoHeight?: number;
@@ -126,7 +136,7 @@ function GroovyFlowNode({ data, selected }: NodeProps) {
   const badge = statusLabel(nodeData.status);
   const audition = useAudition();
   const { patchAuthor } = useTrajectoryEdit();
-  const { patchSize } = usePreviewVideoSize();
+  const { patchSize, setClipIndex } = usePreviewVideoSize();
   const resizeDrag = useRef<{
     startX: number;
     startW: number;
@@ -149,10 +159,15 @@ function GroovyFlowNode({ data, selected }: NodeProps) {
       : 0;
   const minHeight = Math.max(
     nodeData.noteText != null ? Math.min(420, 48 + noteLineCount * 16) : 52,
+    // BatchPrompt footprint is fixed via RF style (Note-narrow + internal scroll).
+    nodeData.label === "BatchPrompt" ? 280 : 0,
     showAuthorPad ? 200 : nodeData.trajectoryId ? 160 : 0,
-    // Title chrome (~36) + optional local transport bar (~28). Keep in sync with PREVIEW_VIDEO_CHROME_H.
+    // Title chrome (~36) + transport (~28) + optional multi-clip strip (~22).
     nodeData.previewVideoPath || nodeData.label === "PreviewVideo"
-      ? videoH + (nodeData.previewVideoPath ? 64 : 36)
+      ? videoH +
+        (nodeData.previewVideoPath
+          ? 64 + ((nodeData.previewVideoClips?.length ?? 0) > 1 ? 22 : 0)
+          : 36)
       : 0,
     // Title chrome only for stills (no transport). Keep in sync with PREVIEW_IMAGE_CHROME_H.
     nodeData.previewImagePath || nodeData.label === "PreviewImage" ? imageH + 36 : 0,
@@ -227,21 +242,24 @@ function GroovyFlowNode({ data, selected }: NodeProps) {
     [imageAspect, imageW, nodeData.nodeId, patchSize],
   );
   const isNote = nodeData.label === "Note";
+  const isBatchPrompt = nodeData.label === "BatchPrompt";
   const kind = nodeData.kind ?? "core";
   const kindClass = isNote ? "" : ` groovy-node--${kind}`;
   const namedInlets = inputs.some((socket) => !isGenericSocketName(socket.name));
   const namedOutlets = outputs.some((socket) => !isGenericSocketName(socket.name));
-  const showInputLabels = inputs.length > 1 || namedInlets;
+  // BatchPrompt: keep chrome thin — handles stay; labels steal scroll viewport.
+  const showInputLabels = !isBatchPrompt && (inputs.length > 1 || namedInlets);
   const showOutputLabels =
-    outputs.length > 1 ||
-    (nodeData.channelLabel && outputs.length === 1 && nodeData.label === "LoadAudio") ||
-    namedOutlets;
+    !isBatchPrompt &&
+    (outputs.length > 1 ||
+      (nodeData.channelLabel && outputs.length === 1 && nodeData.label === "LoadAudio") ||
+      namedOutlets);
 
   const ghost = Boolean(nodeData.ghost);
   return (
     <div
-      className={`groovy-node groovy-node--${nodeData.status}${kindClass}${nodeData.issue ? " groovy-node--issue" : ""}${selected ? " groovy-node--selected" : ""}${nodeData.found ? " groovy-node--found" : ""}${isNote ? " groovy-node--note" : ""}${ghost ? " groovy-node--ghost" : ""}${nodeData.ghostNext ? " groovy-node--ghost-next" : ""}`}
-      style={{ minHeight }}
+      className={`groovy-node groovy-node--${nodeData.status}${kindClass}${nodeData.issue ? " groovy-node--issue" : ""}${selected ? " groovy-node--selected" : ""}${nodeData.found ? " groovy-node--found" : ""}${isNote ? " groovy-node--note" : ""}${isBatchPrompt ? " groovy-node--batch-prompt" : ""}${ghost ? " groovy-node--ghost" : ""}${nodeData.ghostNext ? " groovy-node--ghost-next" : ""}`}
+      style={{ minHeight: isBatchPrompt ? undefined : minHeight, height: isBatchPrompt ? "100%" : undefined }}
       data-kind={isNote ? "note" : kind}
       aria-busy={nodeData.status === "running"}
     >
@@ -313,6 +331,19 @@ function GroovyFlowNode({ data, selected }: NodeProps) {
                 {nodeData.cornerLabel}
               </span>
             ) : null}
+            {nodeData.batchLed ? (
+              <span
+                className={`groovy-node__batch-led groovy-node__batch-led--${nodeData.batchLed}`}
+                title={`Batch: ${nodeData.batchLed}${nodeData.batchProgress ? ` ${nodeData.batchProgress}` : ""}`}
+                aria-label={`Batch ${nodeData.batchLed}`}
+              >
+                <span className="groovy-node__batch-led-dot" aria-hidden />
+                <span className="groovy-node__batch-led-label">
+                  {nodeData.batchLed}
+                  {nodeData.batchProgress ? ` ${nodeData.batchProgress}` : ""}
+                </span>
+              </span>
+            ) : null}
             {badge ? <span className={`groovy-node__badge groovy-node__badge--${nodeData.status}`}>{badge}</span> : null}
           </span>
         </div>
@@ -364,15 +395,45 @@ function GroovyFlowNode({ data, selected }: NodeProps) {
             {nodeData.activityLabel}
           </p>
         ) : null}
-        {nodeData.previewText ? (
+        {nodeData.batchPanes && nodeData.batchPanes.length > 0 ? (
+          <ul
+            className="groovy-node__batch-panes nodrag nowheel nopan"
+            aria-label="Prompt batch"
+            onPointerDown={(event) => event.stopPropagation()}
+            onWheel={(event) => {
+              // Keep wheel on the pane list — don't zoom/pan the canvas.
+              event.stopPropagation();
+            }}
+          >
+            {nodeData.batchPanes.map((pane) => (
+              <li
+                key={`batch-pane-${pane.index}`}
+                className={`groovy-node__batch-pane groovy-node__batch-pane--${pane.state}`}
+                title={pane.text}
+              >
+                <span className="groovy-node__batch-pane-index">{pane.index + 1}</span>
+                <span className="groovy-node__batch-pane-text">{pane.text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {nodeData.previewText && !(nodeData.batchPanes && nodeData.batchPanes.length > 0) ? (
           <p className="groovy-node__preview-text" title={nodeData.previewText}>
             {nodeData.previewText}
           </p>
         ) : null}
         {nodeData.label === "PreviewVideo" ? (
-          nodeData.previewVideoPath ? (
+          nodeData.previewVideoPath || (nodeData.previewVideoClips?.length ?? 0) > 0 ? (
             <PreviewVideoTransport
-              path={nodeData.previewVideoPath}
+              clips={
+                nodeData.previewVideoClips?.length
+                  ? nodeData.previewVideoClips
+                  : nodeData.previewVideoPath
+                    ? [{ path: nodeData.previewVideoPath }]
+                    : []
+              }
+              clipIndex={nodeData.previewClipIndex ?? 0}
+              onClipIndexChange={(index) => setClipIndex(nodeData.nodeId, index)}
               width={videoW}
               height={videoH}
               selected={selected}

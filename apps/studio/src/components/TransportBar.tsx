@@ -94,7 +94,8 @@ export default function TransportBar({
 }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const blobUrlRef = useRef<string | null>(null);
-  const loadedCacheIdRef = useRef<string | null>(null);
+  /** Last successfully loaded preview URL (cache WAV or project media / export). */
+  const loadedPreviewUrlRef = useRef<string | null>(null);
   const loadPromiseRef = useRef<Promise<void> | null>(null);
   const playheadRatioRef = useRef(0);
   const rafRef = useRef(0);
@@ -202,8 +203,11 @@ export default function TransportBar({
     const audio = audioRef.current;
     if (!audio || !previewUrl) return;
 
-    const cacheId = cacheIdFromPreviewUrl(previewUrl);
-    if (cacheId && loadedCacheIdRef.current === cacheId && blobUrlRef.current && audio.src === blobUrlRef.current) {
+    if (
+      loadedPreviewUrlRef.current === previewUrl &&
+      blobUrlRef.current &&
+      audio.src === blobUrlRef.current
+    ) {
       if (audio.readyState >= HTMLMediaElement.HAVE_METADATA) return;
       await waitForAudioMetadata(audio);
       return;
@@ -211,7 +215,7 @@ export default function TransportBar({
 
     if (loadPromiseRef.current) {
       await loadPromiseRef.current;
-      if (cacheId && loadedCacheIdRef.current === cacheId) return;
+      if (loadedPreviewUrlRef.current === previewUrl) return;
     }
 
     const loadTask = (async () => {
@@ -224,10 +228,11 @@ export default function TransportBar({
       revokeBlobUrl();
       blobUrlRef.current = objectUrl;
       audio.pause();
+      // video/mp4 blobs still decode audio in <audio> for muxed exports / cache clips.
       audio.src = objectUrl;
       audio.load();
       await waitForAudioMetadata(audio);
-      if (cacheId) loadedCacheIdRef.current = cacheId;
+      loadedPreviewUrlRef.current = previewUrl;
       // Re-apply playhead after load (blob load resets currentTime to 0).
       setPlayheadRatio(playheadRatioRef.current, { commitAudio: true });
     })();
@@ -281,7 +286,7 @@ export default function TransportBar({
     setSpecCell(null);
     setSampleRate(48_000);
     stopRaf();
-    loadedCacheIdRef.current = null;
+    loadedPreviewUrlRef.current = null;
     loadPromiseRef.current = null;
 
     const audio = audioRef.current;

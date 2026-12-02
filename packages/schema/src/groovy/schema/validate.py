@@ -106,9 +106,14 @@ def _parse_endpoint(endpoint: list[str | int], label: str) -> tuple[str, int]:
     return node_id, idx
 
 
+def _dataflow_links(links: list[Link]) -> list[Link]:
+    """Ignore PING feedback edges used for offline prompt-batch orchestration."""
+    return [link for link in links if str(link.type or "").upper() != "PING"]
+
+
 def _build_adjacency(links: list[Link]) -> dict[str, list[str]]:
     adj: dict[str, list[str]] = defaultdict(list)
-    for link in links:
+    for link in _dataflow_links(links):
         src_id, _ = _parse_endpoint(link.from_, "from")
         dst_id, _ = _parse_endpoint(link.to, "to")
         adj[src_id].append(dst_id)

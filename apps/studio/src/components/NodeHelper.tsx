@@ -26,7 +26,10 @@ import {
   joinSaveAudioPath,
   jobOutputAtSlot,
   meterDisplayText,
+  previewVideoPath,
   resolveIoChannelLabel,
+  resolvePreviewClipIndex,
+  resolvePreviewVideoClips,
   stemSeparationCompareMeta,
   textCompareLooksLikeReference,
   wiredInputSupersedesWidget,
@@ -677,7 +680,10 @@ export default function NodeHelper({
                     className={[
                       "node-helper__field",
                       supersededBy ? "node-helper__field--superseded" : "",
-                      isPromptLikeWidget(mergedWidget.name) ? "node-helper__field--prompt" : "",
+                      isPromptLikeWidget(mergedWidget.name) ||
+                      (node.type === "BatchPrompt" && mergedWidget.name === "prompts")
+                        ? "node-helper__field--prompt"
+                        : "",
                     ]
                       .filter(Boolean)
                       .join(" ")}
@@ -1084,9 +1090,37 @@ export default function NodeHelper({
                     />
                   );
                 })()}
+                {node?.type === "PreviewVideo" ? (
+                  <PreviewVideoDisplayPanel node={node} liveOutput={output} />
+                ) : null}
                 <ul className="node-helper__socket-detail-list">
                   {schema.outputs.map((socket, index) => {
                     const slotOutput = jobOutputAtSlot(output, index);
+                    // PreviewVideo: displayed clip is shown above — keep socket row as live cache only.
+                    if (node?.type === "PreviewVideo" && socket.type === "VIDEO") {
+                      const livePath = previewVideoPath(slotOutput ?? output);
+                      return (
+                        <li key={socket.name} className="node-helper__socket-detail">
+                          <div className="node-helper__socket-detail-head">
+                            <SocketTypeBadge type={socket.type} />
+                            <strong className="node-helper__socket-name">{socket.name}</strong>
+                          </div>
+                          {socket.description ? (
+                            <p className="node-helper__hint">{socket.description}</p>
+                          ) : null}
+                          {livePath ? (
+                            <>
+                              <p className="node-helper__hint">
+                                Last render cache (may differ from the displayed playlist take above).
+                              </p>
+                              <SavedFileReveal path={livePath} label="Last render cache" />
+                            </>
+                          ) : (
+                            <p className="node-helper__hint">Render to populate this output.</p>
+                          )}
+                        </li>
+                      );
+                    }
                     return (
                       <li key={socket.name} className="node-helper__socket-detail">
                         <div className="node-helper__socket-detail-head">
@@ -2496,6 +2530,55 @@ function SavedFileReveal({ path, label }: { path: string; label: string }) {
   );
 }
 
+/** Authoritative on-node PreviewVideo take — path matches the canvas player / clip strip. */
+function PreviewVideoDisplayPanel({
+  node,
+  liveOutput,
+}: {
+  node: WorkflowNode;
+  liveOutput?: JobOutput;
+}) {
+  const livePath = previewVideoPath(liveOutput);
+  const clips = resolvePreviewVideoClips(node, livePath);
+  const index = resolvePreviewClipIndex(node, clips.length);
+  const active = clips[index];
+  if (!active?.path) {
+    return (
+      <div className="node-helper__preview-display">
+        <p className="node-helper__hint">
+          No displayed clip yet — Render, or run a prompt batch so exports land on this PreviewVideo.
+        </p>
+      </div>
+    );
+  }
+  const multi = clips.length > 1;
+  const label = active.label?.trim() || (multi ? `Take ${index + 1}` : "Displayed");
+  return (
+    <div className="node-helper__preview-display">
+      <div className="node-helper__preview-display-head">
+        <strong>Displayed clip</strong>
+        {multi ? (
+          <span className="node-helper__preview-display-index">
+            {index + 1}/{clips.length}
+          </span>
+        ) : null}
+      </div>
+      <p className="node-helper__hint">{label}</p>
+      <div className="node-helper__video-preview">
+        <video
+          key={active.path}
+          controls
+          playsInline
+          preload="metadata"
+          src={projectMediaUrl(active.path)}
+          className="node-helper__video-player"
+        />
+      </div>
+      <SavedFileReveal path={active.path} label="Displayed file" />
+    </div>
+  );
+}
+
 function SaveAudioExportPair({
   output,
   onOpenCompliance,
@@ -3462,21 +3545,35 @@ function WidgetInput({
     (spec.type === "STRING" || spec.type === "TEXT") &&
     (spec.multiline === true ||
       (nodeType === "Prompt" && spec.name === "text") ||
+      (nodeType === "BatchPrompt" && spec.name === "prompts") ||
       (nodeType === "Note" && spec.name === "text") ||
       (GENERATIVE_NODE_TYPES.has(nodeType) && isPromptLikeWidget(spec.name)))
   ) {
     const str = typeof value === "string" ? value : String(value ?? "");
     const rows =
-      nodeType === "Note" ? 5 : nodeType === "Prompt" || isPromptLikeWidget(spec.name) ? 6 : 3;
+      nodeType === "BatchPrompt" && spec.name === "prompts"
+        ? 16
+        : nodeType === "Note"
+          ? 5
+          : nodeType === "Prompt" || isPromptLikeWidget(spec.name)
+            ? 6
+            : 3;
     return (
       <textarea
+        className={
+          nodeType === "BatchPrompt" && spec.name === "prompts"
+            ? "node-helper__textarea--batch-prompts"
+            : undefined
+        }
         rows={rows}
         value={str}
         disabled={disabled}
         placeholder={
           nodeType === "Note"
             ? "Add a comment for this patch…"
-            : promptPlaceholder(spec.name, nodeType)
+            : nodeType === "BatchPrompt" && spec.name === "prompts"
+              ? "One prompt per block — separate with a line containing only ---"
+              : promptPlaceholder(spec.name, nodeType)
         }
         onChange={(e) => onChange(e.target.value)}
       />

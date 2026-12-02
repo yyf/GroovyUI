@@ -62,6 +62,19 @@ function WaveformBars({
   barClass: string;
 }) {
   const mid = height / 2;
+  // Pure digital silence → one thin center hairline (DAW-style), not fat vertical stubs.
+  if (samples.length > 0 && samples.every((peak) => peak <= 0)) {
+    return (
+      <line
+        x1={0}
+        x2={samples.length}
+        y1={mid}
+        y2={mid}
+        className={`${barClass} waveform-mini__bar--silence`}
+        vectorEffect="non-scaling-stroke"
+      />
+    );
+  }
   return (
     <>
       {samples.map((peak, index) => {
