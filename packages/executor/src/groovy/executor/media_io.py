@@ -33,6 +33,10 @@ def ffprobe_available() -> bool:
     return shutil.which("ffprobe") is not None
 
 
+class NoAudioStreamError(RuntimeError):
+    """Container has no audio stream (intentional video-only / ``-an``)."""
+
+
 def requires_ffmpeg_read(path: Path) -> bool:
     return path.suffix.lower() in FFMPEG_READ_SUFFIXES
 
@@ -55,8 +59,12 @@ def _run_ffmpeg(args: list[str]) -> None:
 
 
 def count_audio_streams(path: Path) -> int:
+    """Return the number of audio streams (may be 0). Raises if ffprobe is missing/fails."""
     if not ffprobe_available():
-        return 1
+        raise RuntimeError(
+            "ffprobe is required to inspect audio streams (not found on PATH). "
+            "Install ffmpeg/ffprobe, then retry."
+        )
     result = subprocess.run(
         [
             "ffprobe",
@@ -71,13 +79,61 @@ def count_audio_streams(path: Path) -> int:
         text=True,
     )
     if result.returncode != 0:
-        return 1
+        detail = (result.stderr or result.stdout or "ffprobe failed").strip()
+        raise RuntimeError(f"ffprobe failed for {path.name}: {detail[:300]}")
     try:
         payload = json.loads(result.stdout or "{}")
-    except json.JSONDecodeError:
-        return 1
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"ffprobe returned invalid JSON for {path.name}") from exc
     streams = payload.get("streams") or []
-    return max(1, sum(1 for stream in streams if stream.get("codec_type") == "audio"))
+    return sum(1 for stream in streams if stream.get("codec_type") == "audio")
+
+
+def has_audio_stream(path: Path) -> bool:
+    return count_audio_streams(path) > 0
+
+
+def stereo_silence_matching_video(
+    path: Path,
+    *,
+    sample_rate: int = 48_000,
+) -> tuple[np.ndarray, int]:
+    """Stereo zeros whose length matches probed picture duration (ACE/Mux-friendly)."""
+    duration = probe_video_duration_seconds(path) or 1.0
+    frames = max(1, int(round(float(duration) * sample_rate)))
+    return np.zeros((2, frames), dtype=np.float64), sample_rate
+
+
+def demux_audio_or_stereo_silence(
+    path: Path,
+    *,
+    stream_index: int | None = None,
+) -> tuple[np.ndarray, int]:
+    """Demux audio, or emit stereo silence only when the container has **no** audio stream.
+
+    Broken/missing ffmpeg or a present-but-undecodable audio stream fails loudly —
+    never fabricate silence that masks toolchain errors.
+    """
+    try:
+        return read_audio_pcm(path, stream_index=stream_index)
+    except Exception as demux_exc:
+        if not ffmpeg_available():
+            raise RuntimeError(
+                f"Could not decode audio from {path.name}: ffmpeg is required "
+                "(not found on PATH)."
+            ) from demux_exc
+        try:
+            audio_present = has_audio_stream(path)
+        except Exception as probe_exc:
+            raise RuntimeError(
+                f"Could not decode audio from {path.name} and could not probe "
+                f"streams: {probe_exc}"
+            ) from demux_exc
+        if not audio_present:
+            return stereo_silence_matching_video(path)
+        raise RuntimeError(
+            f"Could not decode audio from {path.name} (audio stream present): {demux_exc}"
+        ) from demux_exc
 
 
 def default_audio_stream_index(path: Path) -> int:
