@@ -161,7 +161,7 @@
       <sub>GroovyUI template — video generation with LTX 2.3 Q4 (MLX Mac)</sub>
     </td>
     <td align="center" width="50%">
-      <a href="https://youtu.be/Gu3cCK1T2Ys"><img src="https://img.youtube.com/vi/Gu3cCK1T2Ys/hqdefault.jpg" alt="GroovyUI pack — Rescore Video" width="440" /></a><br />
+      <a href="https://youtu.be/iNNX88ATRHU"><img src="https://img.youtube.com/vi/iNNX88ATRHU/hqdefault.jpg" alt="GroovyUI pack — Rescore Video" width="440" /></a><br />
       <sub>GroovyUI pack — Rescore Video</sub>
     </td>
   </tr>
