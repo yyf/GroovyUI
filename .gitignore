@@ -7,6 +7,12 @@ node_modules/
 apps/studio/dist/
 .DS_Store
 .cursor/
+# Bytecode / local caches (never commit)
+__pycache__/
+*.py[cod]
+*.tsbuildinfo
+ext_weights/
+.ci-investigate/
 *.wav
 *.mp3
 *.mp4

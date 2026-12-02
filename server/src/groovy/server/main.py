@@ -1800,7 +1800,10 @@ def workflow_provenance(body: ProvenanceRequest) -> dict[str, Any]:
 
 @app.get("/api/cache/{cache_id}/provenance")
 def cache_provenance(cache_id: str) -> dict[str, Any]:
-    record = _executor.cache.read_provenance(cache_id)
+    try:
+        record = _executor.cache.read_provenance(cache_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     if not record:
         raise HTTPException(status_code=404, detail="Provenance not found")
     return record
@@ -1810,6 +1813,8 @@ def cache_provenance(cache_id: str) -> dict[str, Any]:
 def get_authenticity(report_id: str) -> JSONResponse:
     try:
         report = _executor.cache.load_authenticity(report_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Authenticity report not found") from exc
     return JSONResponse(report.record, headers={"Cache-Control": "no-store"})
@@ -1819,6 +1824,8 @@ def get_authenticity(report_id: str) -> JSONResponse:
 def get_sample_check(report_id: str) -> JSONResponse:
     try:
         report = _executor.cache.load_sample_check(report_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Sample check report not found") from exc
     return JSONResponse(report.record, headers={"Cache-Control": "no-store"})
@@ -1986,6 +1993,8 @@ def cache_metrics(cache_id: str) -> dict[str, Any]:
     try:
         metrics = measure_clip(_executor.cache, cache_id, label=cache_id)
         return metrics.to_dict()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Cache not found") from exc
 
@@ -1994,6 +2003,8 @@ def cache_metrics(cache_id: str) -> dict[str, Any]:
 def cache_meta(cache_id: str) -> dict[str, Any]:
     try:
         return _executor.cache.read_meta(cache_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Cache not found") from exc
 
@@ -2008,6 +2019,8 @@ def cache_preview(cache_id: str, format: str = "wav") -> Response:
                 data = _executor.cache.preview_wav_bytes(cache_id)
             return Response(content=data, media_type="audio/wav")
         raise HTTPException(status_code=400, detail="Unsupported format")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Cache not found") from exc
 
@@ -2016,6 +2029,8 @@ def cache_preview(cache_id: str, format: str = "wav") -> Response:
 def cache_waveform(cache_id: str, width: int = 512) -> dict[str, Any]:
     try:
         return _executor.cache.waveform_peaks(cache_id, width=width)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Cache not found") from exc
 
@@ -2056,6 +2071,8 @@ def cache_trajectory(cache_id: str) -> dict[str, Any]:
 def cache_midi_roll(cache_id: str) -> dict[str, Any]:
     try:
         return _executor.cache.midi_roll(cache_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="MIDI cache not found") from exc
 
@@ -2076,6 +2093,8 @@ def compare_analyze(body: CompareAnalyzeRequest) -> dict[str, Any]:
             model_id=body.model_id,
             question=body.question,
         )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except FileNotFoundError as exc:
         raise HTTPException(
             status_code=404,

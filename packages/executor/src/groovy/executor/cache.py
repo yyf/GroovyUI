@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,20 @@ from groovy.executor.trajectory import TrajectoryBuffer
 from groovy.executor.image import ImageClip
 from groovy.executor.video import VideoClip
 
+# uuid4 + similar artifact ids (hex / underscore); reject path separators and ``..``.
+_SAFE_CACHE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{7,127}$")
+
+
+def safe_cache_id(cache_id: str) -> str:
+    """Allowlist cache / report ids used under ``.groovy/cache/`` (path-jail)."""
+    if not isinstance(cache_id, str) or not cache_id.strip():
+        raise ValueError("Invalid cache_id: empty")
+    if "/" in cache_id or "\\" in cache_id or ".." in cache_id:
+        raise ValueError(f"Invalid cache_id: {cache_id!r}")
+    if not _SAFE_CACHE_ID.fullmatch(cache_id):
+        raise ValueError(f"Invalid cache_id: {cache_id!r}")
+    return cache_id
+
 
 class CacheStore:
     def __init__(self, project_dir: Path) -> None:
@@ -26,20 +41,31 @@ class CacheStore:
         self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.runs_dir.mkdir(parents=True, exist_ok=True)
 
+    def _cache_file(self, cache_id: str, suffix: str) -> Path:
+        """Return ``cache_dir / {safe_id}{suffix}`` after allowlist + resolve jail."""
+        cid = safe_cache_id(cache_id)
+        if not suffix.startswith("."):
+            raise ValueError(f"Invalid cache suffix: {suffix!r}")
+        cache_root = self.cache_dir.resolve()
+        path = (self.cache_dir / f"{cid}{suffix}").resolve()
+        if not path.is_relative_to(cache_root):
+            raise ValueError(f"Invalid cache_id: {cache_id!r}")
+        return path
+
     def resolve_project_path(self, relative: str) -> Path:
         candidate = (self.project_dir / relative).resolve()
-        if not str(candidate).startswith(str(self.project_dir)):
+        if not candidate.is_relative_to(self.project_dir):
             raise ValueError(f"Path escapes project directory: {relative}")
         return candidate
 
     def write_audio(self, buffer: AudioBuffer, pcm: np.ndarray) -> AudioBuffer:
-        f64_path = self.cache_dir / f"{buffer.id}.f64"
+        f64_path = self._cache_file(buffer.id, ".f64")
         pcm = np.asarray(pcm, dtype=np.float64)
         if pcm.ndim == 1:
             pcm = pcm.reshape(1, -1)
         pcm.tofile(f64_path)
 
-        meta_path = self.cache_dir / f"{buffer.id}.meta.json"
+        meta_path = self._cache_file(buffer.id, ".meta.json")
         buffer.path = str(f64_path)
         meta_path.write_text(json.dumps(buffer.to_meta(), indent=2))
 
@@ -48,12 +74,12 @@ class CacheStore:
     def write_stems(self, stems: StemsBuffer, stem_pcm: dict[str, np.ndarray]) -> StemsBuffer:
         for name, buffer in stems.stems.items():
             self.write_audio(buffer, stem_pcm[name])
-        meta_path = self.cache_dir / f"{stems.id}.stems.meta.json"
+        meta_path = self._cache_file(stems.id, ".stems.meta.json")
         meta_path.write_text(json.dumps(stems.to_meta(), indent=2))
         return stems
 
     def load_stems(self, stems_id: str) -> StemsBuffer:
-        meta_path = self.cache_dir / f"{stems_id}.stems.meta.json"
+        meta_path = self._cache_file(stems_id, ".stems.meta.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Stems cache not found: {stems_id}")
         meta = json.loads(meta_path.read_text())
@@ -70,7 +96,7 @@ class CacheStore:
         )
 
     def read_meta(self, cache_id: str) -> dict:
-        meta_path = self.cache_dir / f"{cache_id}.meta.json"
+        meta_path = self._cache_file(cache_id, ".meta.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Cache entry not found: {cache_id}")
         return json.loads(meta_path.read_text())
@@ -89,7 +115,7 @@ class CacheStore:
             file_format=meta.get("file_format"),
             file_subtype=meta.get("file_subtype"),
             spatial_meta=meta.get("spatial_meta", {}),
-            path=str(self.cache_dir / f"{cache_id}.f64"),
+            path=str(self._cache_file(cache_id, ".f64")),
             source_node=meta.get("source_node"),
             source_node_type=meta.get("source_node_type"),
             content_hash=meta.get("content_hash"),
@@ -98,11 +124,11 @@ class CacheStore:
         return buffer, pcm
 
     def write_provenance(self, cache_id: str, record: dict) -> None:
-        path = self.cache_dir / f"{cache_id}.provenance.json"
+        path = self._cache_file(cache_id, ".provenance.json")
         path.write_text(json.dumps(record, indent=2))
 
     def read_provenance(self, cache_id: str) -> dict | None:
-        path = self.cache_dir / f"{cache_id}.provenance.json"
+        path = self._cache_file(cache_id, ".provenance.json")
         if not path.exists():
             return None
         return json.loads(path.read_text())
@@ -188,19 +214,19 @@ class CacheStore:
         return sidecar
 
     def write_midi(self, midi: MidiBuffer, midi_bytes: bytes | None = None) -> MidiBuffer:
-        mid_path = self.cache_dir / f"{midi.id}.mid"
+        mid_path = self._cache_file(midi.id, ".mid")
         if midi_bytes is not None:
             mid_path.write_bytes(midi_bytes)
             midi.path = str(mid_path)
         elif midi.path is None:
             # Keep intentional empty-string placeholders (optional LoadMIDI) as "".
             midi.path = str(mid_path) if mid_path.exists() else None
-        meta_path = self.cache_dir / f"{midi.id}.midi.meta.json"
+        meta_path = self._cache_file(midi.id, ".midi.meta.json")
         meta_path.write_text(json.dumps(midi.to_meta(), indent=2))
         return midi
 
     def load_midi(self, midi_id: str) -> MidiBuffer:
-        meta_path = self.cache_dir / f"{midi_id}.midi.meta.json"
+        meta_path = self._cache_file(midi_id, ".midi.meta.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"MIDI cache not found: {midi_id}")
         meta = json.loads(meta_path.read_text())
@@ -220,7 +246,7 @@ class CacheStore:
 
     def midi_roll(self, midi_id: str) -> dict:
         midi = self.load_midi(midi_id)
-        mid_path = self.cache_dir / f"{midi_id}.mid"
+        mid_path = self._cache_file(midi_id, ".mid")
         duration = midi.frame_count / max(midi.sample_rate, 1)
         notes: list[dict] = []
         # Empty LoadMIDI placeholder — no SMF on disk yet.
@@ -265,22 +291,22 @@ class CacheStore:
         from groovy.executor.midi_synth import synthesize_midi_pcm
 
         midi = self.load_midi(midi_id)
-        mid_path = self.cache_dir / f"{midi_id}.mid"
+        mid_path = self._cache_file(midi_id, ".mid")
         pcm = synthesize_midi_pcm(midi, sample_rate=sample_rate, mid_path=mid_path)
         buf = io.BytesIO()
         sf.write(buf, pcm.reshape(-1), sample_rate, format="WAV", subtype="FLOAT")
         return buf.getvalue()
 
     def is_midi_cache(self, cache_id: str) -> bool:
-        return (self.cache_dir / f"{cache_id}.midi.meta.json").exists()
+        return (self._cache_file(cache_id, ".midi.meta.json")).exists()
 
     def write_authenticity(self, report: AuthenticityReport) -> AuthenticityReport:
-        meta_path = self.cache_dir / f"{report.id}.authenticity.json"
+        meta_path = self._cache_file(report.id, ".authenticity.json")
         meta_path.write_text(json.dumps(report.to_meta(), indent=2))
         return report
 
     def load_authenticity(self, report_id: str) -> AuthenticityReport:
-        meta_path = self.cache_dir / f"{report_id}.authenticity.json"
+        meta_path = self._cache_file(report_id, ".authenticity.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Authenticity report not found: {report_id}")
         meta = json.loads(meta_path.read_text())
@@ -292,14 +318,14 @@ class CacheStore:
 
         if not isinstance(report, SampleCheckReport):
             raise TypeError("write_sample_check expects SampleCheckReport")
-        meta_path = self.cache_dir / f"{report.id}.sample_check.json"
+        meta_path = self._cache_file(report.id, ".sample_check.json")
         meta_path.write_text(json.dumps(report.to_meta(), indent=2))
         return report
 
     def load_sample_check(self, report_id: str) -> Any:
         from groovy.executor.sample_integrity import SampleCheckReport
 
-        meta_path = self.cache_dir / f"{report_id}.sample_check.json"
+        meta_path = self._cache_file(report_id, ".sample_check.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Sample check report not found: {report_id}")
         meta = json.loads(meta_path.read_text())
@@ -311,14 +337,14 @@ class CacheStore:
 
         if not isinstance(report, GenerateLogReport):
             raise TypeError("write_generate_log expects GenerateLogReport")
-        meta_path = self.cache_dir / f"{report.id}.generate_log.json"
+        meta_path = self._cache_file(report.id, ".generate_log.json")
         meta_path.write_text(json.dumps(report.to_meta(), indent=2))
         return report
 
     def load_generate_log(self, report_id: str) -> Any:
         from groovy.executor.generate_log import GenerateLogReport
 
-        meta_path = self.cache_dir / f"{report_id}.generate_log.json"
+        meta_path = self._cache_file(report_id, ".generate_log.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Generate log not found: {report_id}")
         meta = json.loads(meta_path.read_text())
@@ -326,25 +352,25 @@ class CacheStore:
         return GenerateLogReport(id=meta["id"], record=record)
 
     def write_automation(self, curve: AutomationBuffer) -> AutomationBuffer:
-        f64_path = self.cache_dir / f"{curve.id}.automation.f64"
+        f64_path = self._cache_file(curve.id, ".automation.f64")
         curve.values.astype(np.float64).tofile(f64_path)
         curve.path = str(f64_path)
-        meta_path = self.cache_dir / f"{curve.id}.automation.meta.json"
+        meta_path = self._cache_file(curve.id, ".automation.meta.json")
         meta_path.write_text(json.dumps(curve.to_meta(), indent=2))
         return curve
 
     def load_automation(self, automation_id: str) -> AutomationBuffer:
-        meta_path = self.cache_dir / f"{automation_id}.automation.meta.json"
+        meta_path = self._cache_file(automation_id, ".automation.meta.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Automation cache not found: {automation_id}")
         meta = json.loads(meta_path.read_text())
-        values = np.fromfile(self.cache_dir / f"{automation_id}.automation.f64", dtype=np.float64)
+        values = np.fromfile(self._cache_file(automation_id, ".automation.f64"), dtype=np.float64)
         return AutomationBuffer(
             id=meta["id"],
             sample_rate=meta["sample_rate"],
             frame_count=meta["frame_count"],
             values=values,
-            path=str(self.cache_dir / f"{automation_id}.automation.f64"),
+            path=str(self._cache_file(automation_id, ".automation.f64")),
             source_node_type=meta.get("source_node_type"),
         )
 
@@ -537,7 +563,7 @@ class CacheStore:
         }
 
     def write_trajectory(self, trajectory: TrajectoryBuffer) -> TrajectoryBuffer:
-        points_path = self.cache_dir / f"{trajectory.id}.trajectory.json"
+        points_path = self._cache_file(trajectory.id, ".trajectory.json")
         payload = {
             "points": trajectory.points,
             "source": trajectory.source,
@@ -546,18 +572,18 @@ class CacheStore:
         }
         points_path.write_text(json.dumps(payload, indent=2))
         trajectory.path = str(points_path)
-        meta_path = self.cache_dir / f"{trajectory.id}.meta.json"
+        meta_path = self._cache_file(trajectory.id, ".meta.json")
         meta_path.write_text(json.dumps(trajectory.to_meta(), indent=2))
         return trajectory
 
     def load_trajectory(self, trajectory_id: str) -> TrajectoryBuffer:
-        meta_path = self.cache_dir / f"{trajectory_id}.meta.json"
+        meta_path = self._cache_file(trajectory_id, ".meta.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Trajectory cache not found: {trajectory_id}")
         meta = json.loads(meta_path.read_text())
         if meta.get("type") != "TRAJECTORY":
             raise ValueError(f"Cache entry is not a trajectory: {trajectory_id}")
-        points_path = self.cache_dir / f"{trajectory_id}.trajectory.json"
+        points_path = self._cache_file(trajectory_id, ".trajectory.json")
         if not points_path.exists():
             raise FileNotFoundError(f"Trajectory points not found: {trajectory_id}")
         payload = json.loads(points_path.read_text())
@@ -574,13 +600,13 @@ class CacheStore:
         )
 
     def write_ambisonics(self, buffer: AmbisonicBuffer, pcm: np.ndarray) -> AmbisonicBuffer:
-        f64_path = self.cache_dir / f"{buffer.id}.ambi.f64"
+        f64_path = self._cache_file(buffer.id, ".ambi.f64")
         pcm = np.asarray(pcm, dtype=np.float64)
         if pcm.ndim == 1:
             pcm = pcm.reshape(1, -1)
         pcm.tofile(f64_path)
         buffer.path = str(f64_path)
-        meta_path = self.cache_dir / f"{buffer.id}.meta.json"
+        meta_path = self._cache_file(buffer.id, ".meta.json")
         meta_path.write_text(json.dumps(buffer.to_meta(), indent=2))
         return buffer
 
@@ -594,7 +620,7 @@ class CacheStore:
             frame_count=meta["frame_count"],
             layout_order=meta.get("layout_order", 1),
             channels=meta.get("channels", 4),
-            path=str(self.cache_dir / f"{ambisonics_id}.ambi.f64"),
+            path=str(self._cache_file(ambisonics_id, ".ambi.f64")),
             source_node_type=meta.get("source_node_type"),
             spatial_meta=meta.get("spatial_meta", {}),
         )
@@ -602,12 +628,12 @@ class CacheStore:
         return buffer, pcm
 
     def write_object_scene(self, scene: ObjectScene) -> ObjectScene:
-        meta_path = self.cache_dir / f"{scene.id}.oba.json"
+        meta_path = self._cache_file(scene.id, ".oba.json")
         meta_path.write_text(json.dumps(scene.to_meta(), indent=2))
         return scene
 
     def load_object_scene(self, scene_id: str) -> ObjectScene:
-        meta_path = self.cache_dir / f"{scene_id}.oba.json"
+        meta_path = self._cache_file(scene_id, ".oba.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Object scene not found: {scene_id}")
         meta = json.loads(meta_path.read_text())
@@ -623,12 +649,12 @@ class CacheStore:
         )
 
     def write_osc(self, buffer: OscBuffer) -> OscBuffer:
-        meta_path = self.cache_dir / f"{buffer.id}.osc.json"
+        meta_path = self._cache_file(buffer.id, ".osc.json")
         meta_path.write_text(json.dumps({**buffer.to_meta(), "events": buffer.events}, indent=2))
         return buffer
 
     def load_osc(self, osc_id: str) -> OscBuffer:
-        meta_path = self.cache_dir / f"{osc_id}.osc.json"
+        meta_path = self._cache_file(osc_id, ".osc.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"OSC cache not found: {osc_id}")
         meta = json.loads(meta_path.read_text())
@@ -641,7 +667,7 @@ class CacheStore:
         )
 
     def write_image(self, clip: ImageClip) -> ImageClip:
-        meta_path = self.cache_dir / f"{clip.id}.image.json"
+        meta_path = self._cache_file(clip.id, ".image.json")
         meta_path.write_text(
             json.dumps(
                 {
@@ -657,7 +683,7 @@ class CacheStore:
         return clip
 
     def load_image(self, image_id: str) -> ImageClip:
-        meta_path = self.cache_dir / f"{image_id}.image.json"
+        meta_path = self._cache_file(image_id, ".image.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Image cache not found: {image_id}")
         meta = json.loads(meta_path.read_text())
@@ -670,7 +696,7 @@ class CacheStore:
         )
 
     def write_video(self, clip: VideoClip) -> VideoClip:
-        meta_path = self.cache_dir / f"{clip.id}.video.json"
+        meta_path = self._cache_file(clip.id, ".video.json")
         meta_path.write_text(
             json.dumps(
                 {
@@ -688,7 +714,7 @@ class CacheStore:
         return clip
 
     def load_video(self, video_id: str) -> VideoClip:
-        meta_path = self.cache_dir / f"{video_id}.video.json"
+        meta_path = self._cache_file(video_id, ".video.json")
         if not meta_path.exists():
             raise FileNotFoundError(f"Video cache not found: {video_id}")
         meta = json.loads(meta_path.read_text())
