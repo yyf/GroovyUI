@@ -1,5 +1,5 @@
 from groovy.executor.audio import AudioBuffer
-from groovy.executor.cache import CacheStore
+from groovy.executor.cache import CacheStore, safe_cache_id
 from groovy.executor.engine import ExecutionResult, Executor, JobContext
 from groovy.executor.signal_integrity import (
     ALL_TEMPLATE_INTEGRITY_SPECS,
@@ -21,6 +21,7 @@ from groovy.executor.template_sample_accuracy import (
 __all__ = [
     "AudioBuffer",
     "CacheStore",
+    "safe_cache_id",
     "ExecutionResult",
     "Executor",
     "JobContext",
