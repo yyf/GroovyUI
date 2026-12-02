@@ -29,6 +29,14 @@ def _video_slot(output: dict) -> dict:
     return output
 
 
+def _save_video_path_slot(output: dict) -> dict:
+    """SaveVideo returns MULTI (STRING path + PING done); accept legacy STRING too."""
+    if output.get("type") == "MULTI":
+        return next(slot for slot in output["outputs"] if slot.get("type") == "STRING")
+    assert output.get("type") == "STRING"
+    return output
+
+
 def test_generate_video_lists_ltx_video() -> None:
     assert "GenerateVideo" in NODE_REGISTRY
     models = NODE_REGISTRY["GenerateVideo"].COMPATIBLE_MODELS
@@ -328,7 +336,7 @@ def test_generate_video_writes_provenance(
     n1_entry = next(e for e in summary["entries"] if e["node_id"] == "n1")
     assert len(n1_entry["chain"]) >= 1
     assert n1_entry["lineage"]["nodes"]
-    assert out.outputs["n3"].get("provenance_path")
+    assert _save_video_path_slot(out.outputs["n3"]).get("provenance_path")
 
 
 def test_generate_video_cache_hit_backfills_provenance(
@@ -565,8 +573,9 @@ def test_text_to_video_template_schema_and_stub_render(
     assert out.outputs["n1"]["outputs"][1]["type"] == "GENERATE_LOG"
     assert out.outputs["n1"]["outputs"][1].get("generate_log_id")
     assert out.outputs["n2"]["type"] == "VIDEO"
-    assert out.outputs["n3"]["type"] == "STRING"
-    assert out.outputs["n3"].get("path")
+    assert out.outputs["n3"]["type"] == "MULTI"
+    assert _save_video_path_slot(out.outputs["n3"]).get("path")
+    assert out.outputs["n3"]["outputs"][1]["type"] == "PING"
     assert out.outputs["n-log"]["type"] == "STRING"
     log_rel = out.outputs["n-log"]["path"]
     assert str(log_rel).endswith(".json")

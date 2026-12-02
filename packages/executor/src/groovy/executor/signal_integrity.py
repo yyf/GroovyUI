@@ -207,6 +207,14 @@ def _validate_required_output(
             auth = next((slot for slot in slots if slot.get("type") == "AUTHENTICITY"), None)
             sample = next((slot for slot in slots if slot.get("type") == "SAMPLE_CHECK"), None)
             audio = next((slot for slot in slots if slot.get("type") == "AUDIO" and slot.get("cache_id")), None)
+            # SaveVideo: STRING path (+ optional PING) — require a non-empty path slot.
+            string_path = next(
+                (slot for slot in slots if slot.get("type") == "STRING" and slot.get("path")),
+                None,
+            )
+            ping = next((slot for slot in slots if slot.get("type") == "PING"), None)
+            if ping is not None and string_path is None:
+                errors.append(f"{node_id}: MULTI SaveVideo-style output missing STRING path")
             if auth is not None and not auth.get("authenticity_id"):
                 errors.append(f"{node_id}: MULTI AUTHENTICITY slot missing authenticity_id")
             if sample is not None and not sample.get("sample_check_id"):

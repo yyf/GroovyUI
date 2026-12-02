@@ -121,5 +121,9 @@ def test_video_to_audio_template_schema_and_stub_render(
     assert out.outputs["n3"]["type"] == "AUDIO"
     assert out.outputs["n6"]["type"] == "VIDEO"
     assert out.outputs["n6"].get("path")
-    assert out.outputs["n7"]["type"] == "STRING"
-    assert out.outputs["n7"].get("path")
+    # SaveVideo: STRING path + PING done
+    assert out.outputs["n7"]["type"] == "MULTI"
+    save_slots = out.outputs["n7"]["outputs"]
+    assert save_slots[0]["type"] == "STRING"
+    assert save_slots[0].get("path")
+    assert save_slots[1]["type"] == "PING"
