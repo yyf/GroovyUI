@@ -64,21 +64,27 @@ def test_l4_template_sample_accuracy_e2e(
         assert all(record.hash_match for record in report.input_records)
         assert all(record.ok for record in report.input_records)
 
+    manifest_outputs = {
+        entry["node_id"]: entry["output"]
+        for entry in manifest.get("nodes", [])
+        if entry.get("output")
+    }
+    # MULTI may be SaveVideo (path+PING) with no PCM — only assert audio terminal hops
+    # when required outputs actually expose AUDIO cache refs.
     audio_terminals = [
         (node_id, output_type)
         for node_id, output_type in spec.required_outputs
-        if output_type in {"AUDIO", "MULTI", "STEMS"}
+        if output_type in {"AUDIO", "STEMS"}
+        or (
+            output_type == "MULTI"
+            and _iter_audio_caches(manifest_outputs.get(node_id) or {})
+        )
     ]
     if audio_terminals:
         assert report.output_records, f"{spec.template_id}: expected terminal output verification"
         assert all(record.hash_match for record in report.output_records)
         assert all(record.ok for record in report.output_records)
 
-    manifest_outputs = {
-        entry["node_id"]: entry["output"]
-        for entry in manifest.get("nodes", [])
-        if entry.get("output")
-    }
     for node in workflow.nodes:
         node_cls = NODE_REGISTRY.get(node.type)
         if node_cls is None or node_cls.DETERMINISTIC is not False:
