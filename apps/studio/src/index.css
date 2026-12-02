@@ -2825,6 +2825,12 @@ body {
   line-height: 1.35;
 }
 
+.node-helper__field--prompt textarea.node-helper__textarea--batch-prompts {
+  min-height: 18rem;
+  max-height: 36rem;
+  line-height: 1.4;
+}
+
 .node-helper__field input {
   background: var(--bg-recessed);
   border: 1px solid var(--border-silver);
@@ -3121,6 +3127,12 @@ body {
 .waveform-mini__bar--unplayed {
   stroke: #4a151c;
   stroke-width: 1;
+}
+
+/* Digital silence — hairline center rail like a DAW empty lane */
+.waveform-mini__bar--silence {
+  stroke-width: 0.5;
+  stroke-opacity: 0.65;
 }
 
 .waveform-mini--seekable {
@@ -5426,6 +5438,7 @@ body {
 .groovy-node__body:has(.groovy-node__socket-list):has(.groovy-node__socket-list--outputs) .groovy-node__channel,
 .groovy-node__body:has(.groovy-node__socket-list):has(.groovy-node__socket-list--outputs) .groovy-node__note-text,
 .groovy-node__body:has(.groovy-node__socket-list):has(.groovy-node__socket-list--outputs) .groovy-node__preview-text,
+.groovy-node__body:has(.groovy-node__socket-list):has(.groovy-node__socket-list--outputs) .groovy-node__batch-panes,
 .groovy-node__body:has(.groovy-node__socket-list):has(.groovy-node__socket-list--outputs) .groovy-node__video,
 .groovy-node__body:has(.groovy-node__socket-list):has(.groovy-node__socket-list--outputs) .groovy-node__image {
   grid-column: 1 / -1;
@@ -5473,6 +5486,63 @@ body {
   color: var(--text-secondary);
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.groovy-node__video-clips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  min-height: 22px;
+  box-sizing: border-box;
+  border-top: 1px solid var(--border-dim);
+  background: color-mix(in srgb, #0a0a0a 92%, var(--panel, #1a1a1a));
+}
+
+.groovy-node__video-clip-step {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius-tight);
+  background: transparent;
+  color: var(--text-primary, #eee);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.groovy-node__video-clip-step:hover {
+  border-color: var(--accent, #5b8def);
+  color: var(--accent, #5b8def);
+}
+
+.groovy-node__video-clip-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 9px;
+  letter-spacing: 0.03em;
+  color: var(--text-secondary);
+}
+
+.groovy-node__video-clip-index {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary, #eee);
+}
+
+.groovy-node__video-clip-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0.01em;
 }
 
 .groovy-node__video-transport {
@@ -5974,6 +6044,197 @@ body {
   color: #22c55e;
 }
 
+/* Note-narrow footprint: RF style.width/height; panes scroll inside. */
+.groovy-node--batch-prompt {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px;
+}
+
+.groovy-node--batch-prompt .groovy-node__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.groovy-node--batch-prompt .groovy-node__title {
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.groovy-node--batch-prompt .groovy-node__label-row {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.groovy-node--batch-prompt .groovy-node__label-row > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groovy-node--batch-prompt .groovy-node__socket-list {
+  display: none;
+}
+
+.groovy-node__batch-led {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+  padding: 1px 5px 1px 4px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(232, 238, 252, 0.78);
+  flex-shrink: 0;
+}
+
+.groovy-node__batch-led-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 0;
+  background: #6e6e6e;
+}
+
+.groovy-node__batch-led--ready .groovy-node__batch-led-dot {
+  background: #7a7a7a;
+}
+
+.groovy-node__batch-led--processing .groovy-node__batch-led-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+}
+
+.groovy-node__batch-led--done .groovy-node__batch-led-dot {
+  background: #22c55e;
+}
+
+.groovy-node__batch-led--warning .groovy-node__batch-led-dot {
+  background: #ff002b;
+}
+
+.groovy-node__batch-led-label {
+  max-width: 88px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.groovy-node--batch-prompt .groovy-node__batch-led-label {
+  max-width: 88px;
+}
+
+.groovy-node__batch-panes {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0 2px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(232, 238, 252, 0.45) rgba(255, 255, 255, 0.06);
+  /* Easier grab target than macOS overlay scrollbars alone. */
+  -webkit-overflow-scrolling: touch;
+}
+
+.groovy-node__batch-panes::-webkit-scrollbar {
+  width: 8px;
+}
+
+.groovy-node__batch-panes::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.groovy-node__batch-panes::-webkit-scrollbar-thumb {
+  background: rgba(232, 238, 252, 0.4);
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+
+.groovy-node__batch-panes::-webkit-scrollbar-thumb:hover {
+  background: rgba(232, 238, 252, 0.62);
+}
+
+.groovy-node__batch-pane {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr);
+  gap: 4px;
+  align-items: start;
+  margin: 0;
+  padding: 5px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.22);
+  max-width: 100%;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+}
+
+.groovy-node__batch-pane-index {
+  font-size: 8px;
+  line-height: 1.2;
+  color: rgba(232, 238, 252, 0.45);
+  padding-top: 1px;
+}
+
+.groovy-node__batch-pane-text {
+  font-size: 9px;
+  line-height: 1.3;
+  color: rgba(232, 238, 252, 0.72);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.groovy-node__batch-pane--pending {
+  border-color: rgba(255, 255, 255, 0.1);
+  opacity: 0.72;
+}
+
+.groovy-node__batch-pane--active {
+  border-color: #f59e0b;
+  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.35);
+}
+
+.groovy-node__batch-pane--active .groovy-node__batch-pane-index {
+  color: #f59e0b;
+}
+
+.groovy-node__batch-pane--done {
+  border-color: #22c55e;
+  box-shadow: inset 0 0 0 1px rgba(34, 197, 94, 0.28);
+}
+
+.groovy-node__batch-pane--done .groovy-node__batch-pane-index {
+  color: #22c55e;
+}
+
+.groovy-node__batch-pane--warning {
+  border-color: #ff002b;
+  box-shadow: inset 0 0 0 1px rgba(255, 0, 43, 0.35);
+}
+
+.groovy-node__batch-pane--warning .groovy-node__batch-pane-index {
+  color: #ff002b;
+}
+
 .groovy-handle {
   width: 10px;
   height: 10px;
@@ -6278,6 +6539,10 @@ body {
   --edge-stroke: #d4a84b;
 }
 
+.groovy-edge--type-ping {
+  --edge-stroke: #3d9e6f;
+}
+
 /* Keep our palette stroke when RF applies its selected-edge color.
    White halo + a bit more width so click-select is obvious vs idle/playback. */
 .react-flow__edge.selected .react-flow__edge-path,
@@ -6315,6 +6580,28 @@ body {
   filter: drop-shadow(0 0 2px var(--edge-glow, #ff002b))
     drop-shadow(0 0 5px var(--edge-glow, #ff002b))
     drop-shadow(0 0 12px color-mix(in srgb, var(--edge-glow, #ff002b) 55%, transparent));
+}
+
+/* BatchPrompt orchestration: SaveVideo.done → advance lights briefly after each save. */
+.react-flow__edge.groovy-edge--ping-flash .react-flow__edge-path {
+  stroke: #3d9e6f;
+  stroke-width: 3.5;
+  filter: drop-shadow(0 0 2px #3d9e6f)
+    drop-shadow(0 0 8px rgba(61, 158, 111, 0.85))
+    drop-shadow(0 0 16px rgba(61, 158, 111, 0.45));
+  animation: groovy-ping-flash 1.1s ease-out;
+}
+
+@keyframes groovy-ping-flash {
+  0% {
+    stroke-opacity: 1;
+  }
+  70% {
+    stroke-opacity: 1;
+  }
+  100% {
+    stroke-opacity: 0.55;
+  }
 }
 
 .edge-color-picker {
@@ -9353,6 +9640,34 @@ body {
   font-size: 13px;
   line-height: 1.5;
   color: var(--text-primary);
+}
+
+.node-helper__preview-display {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-recessed, rgba(0, 0, 0, 0.22));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.node-helper__preview-display-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.node-helper__preview-display-index {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+  text-transform: none;
 }
 
 .node-helper__video-preview {

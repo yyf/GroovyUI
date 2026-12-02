@@ -25,6 +25,7 @@ from groovy.executor.content_credentials import (
 )
 from groovy.executor.control import AutomationBuffer
 from groovy.executor.midi import MidiBuffer
+from groovy.executor.ping import PingEvent
 from groovy.executor.node_cache import compute_node_signature
 from groovy.executor.oba import ObjectScene
 from groovy.executor.osc_live import OscBuffer
@@ -460,6 +461,13 @@ class Executor:
                 result.append(str(item.get("text", "")))
             elif item.get("type") == "STRING" and item.get("path"):
                 result.append(str(item["path"]))
+            elif item.get("type") == "PING":
+                result.append(
+                    PingEvent(
+                        fired=bool(item.get("fired", True)),
+                        message=str(item.get("message") or ""),
+                    )
+                )
         return tuple(result)
 
     def _result_from_meta(
@@ -555,6 +563,12 @@ class Executor:
                 "type": "STEMS",
                 "stems_id": item.id,
                 "stems": {stem_name: buf.id for stem_name, buf in item.stems.items()},
+            }
+        elif isinstance(item, PingEvent):
+            meta = {
+                "type": "PING",
+                "fired": bool(item.fired),
+                "message": str(item.message or ""),
             }
         elif isinstance(item, str):
             if node.type == "SaveAudio":
@@ -678,7 +692,13 @@ _WIREABLE_SOCKET_TYPES = {
     "VIDEO",
     "IMAGE",
     "GENERATE_LOG",
+    "PING",
 }
+
+# Orchestration-only edges for BatchPrompt offline queues (SaveVideo.done → advance).
+# Not a live event bus / bang architecture — excluded from DAG deps so the explicit
+# wire can exist without a cycle. Advancement happens between execute() passes.
+_ORCHESTRATION_LINK_TYPES = frozenset({"PING"})
 
 
 def _wireable_input_names(node_cls: type) -> list[tuple[str, bool]]:
@@ -712,10 +732,15 @@ def _input_is_optional(node_cls: type, index: int) -> bool:
     return False
 
 
+def _dataflow_links(links: list[Link]) -> list[Link]:
+    """Drop orchestration-only edges (PING) so batch feedback does not form a DAG cycle."""
+    return [link for link in links if str(link.type or "").upper() not in _ORCHESTRATION_LINK_TYPES]
+
+
 def _topological_order(nodes: list[NodeInstance], links: list[Link]) -> list[str]:
     indegree: dict[str, int] = {n.id: 0 for n in nodes}
     adj: dict[str, list[str]] = defaultdict(list)
-    for link in links:
+    for link in _dataflow_links(links):
         src = str(link.from_[0])
         dst = str(link.to[0])
         adj[src].append(dst)
@@ -735,8 +760,9 @@ def _topological_order(nodes: list[NodeInstance], links: list[Link]) -> list[str
 
 
 def _build_inputs_map(links: list[Link]) -> dict[str, dict[int, tuple[str, int]]]:
+    """Map destination slots → sources for *data* edges only (ignore PING feedback)."""
     result: dict[str, dict[int, tuple[str, int]]] = defaultdict(dict)
-    for link in links:
+    for link in _dataflow_links(links):
         src_id = str(link.from_[0])
         src_idx = int(link.from_[1])
         dst_id = str(link.to[0])
@@ -759,9 +785,9 @@ def _upstream_closure(
     from groovy.node import resolve_node_type
 
     node_by_id = {n.id: n for n in (nodes or [])}
-    # dst → [(src_id, dst_slot), ...]
+    # dst → [(src_id, dst_slot), ...] — dataflow only (PING is orchestration feedback)
     reverse: dict[str, list[tuple[str, int]]] = defaultdict(list)
-    for link in links:
+    for link in _dataflow_links(links):
         reverse[str(link.to[0])].append((str(link.from_[0]), int(link.to[1])))
 
     needed: set[str] = set()

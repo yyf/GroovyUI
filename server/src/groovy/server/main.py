@@ -16,7 +16,7 @@ from fastapi import FastAPI, File, HTTPException, UploadFile, WebSocket, WebSock
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from groovy.executor import Executor
-from groovy.executor.batch import run_batch_render
+from groovy.executor.batch import run_batch_render, run_prompt_batch
 from groovy.executor.engine import GROOVY_VERSION
 from groovy.executor.live_midi import LiveIoState
 from groovy.executor.osc_live import OscCaptureStore
@@ -263,6 +263,13 @@ class BatchRenderRequest(BaseModel):
     input_dir: str
     file_glob: str = "*.wav,*.flac"
     load_node_id: str | None = None
+    target_nodes: list[str] | None = None
+
+
+class PromptBatchRequest(BaseModel):
+    workflow: dict[str, Any]
+    batch_node_id: str | None = None
+    save_node_id: str | None = None
     target_nodes: list[str] | None = None
 
 
@@ -969,19 +976,62 @@ def share_workflow(body: ShareWorkflowRequest) -> dict[str, str]:
     }
 
 
-@app.get("/api/project/audio-meta")
-def project_audio_meta(path: str) -> dict[str, Any]:
-    from groovy.executor.audio_meta import probe_audio_file
+def _resolve_project_media_file(path: str):
+    """Shared path resolve for project media / demux preview helpers."""
     from groovy.executor.project_paths import resolve_project_media_path
     from groovy.server.bootstrap import ensure_project_samples
 
     ensure_project_samples(PROJECT_DIR, bundled_dir=_SAMPLES_DIR)
     try:
-        resolved, canonical_path = resolve_project_media_path(_executor.cache, path)
+        return resolve_project_media_path(_executor.cache, path)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+def _project_media_pcm(path: str):
+    """Load planar PCM from a project media file (wav / muxed mp4 / …).
+
+    Video-only / silent containers fall back to stereo digital silence matching
+    the picture duration so transport shows a flat line instead of an empty lane.
+    """
+    import numpy as np
+
+    from groovy.executor.media_io import probe_video_duration_seconds, read_audio_pcm
+
+    resolved, canonical_path = _resolve_project_media_file(path)
+    try:
+        pcm, sample_rate = read_audio_pcm(resolved)
+    except Exception:
+        duration = probe_video_duration_seconds(resolved)
+        if duration is None or duration <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"UNSUPPORTED_FORMAT: {canonical_path} — no audio track and "
+                    "could not probe video duration for silence placeholder. "
+                    "Supported: WAV/FLAC/AIFF; MP4/M4A/AAC/MP3/OGG via ffmpeg."
+                ),
+            ) from None
+        sample_rate = 48_000
+        frames = max(1, int(round(float(duration) * sample_rate)))
+        pcm = np.zeros((2, frames), dtype=np.float64)
+        return pcm, sample_rate, canonical_path
+    pcm = np.asarray(pcm, dtype=np.float64)
+    if pcm.ndim == 1:
+        pcm = pcm.reshape(1, -1)
+    # Empty demux (rare) → treat like silence of at least 1 frame.
+    if pcm.size == 0:
+        pcm = np.zeros((max(1, int(pcm.shape[0]) if pcm.ndim == 2 else 2), 1), dtype=np.float64)
+    return pcm, int(sample_rate), canonical_path
+
+
+@app.get("/api/project/audio-meta")
+def project_audio_meta(path: str) -> dict[str, Any]:
+    from groovy.executor.audio_meta import probe_audio_file
+
+    resolved, canonical_path = _resolve_project_media_file(path)
     try:
         meta = probe_audio_file(resolved)
     except Exception as exc:
@@ -995,6 +1045,43 @@ def project_audio_meta(path: str) -> dict[str, Any]:
     meta["canonical_path"] = canonical_path
     meta["project_dir"] = str(_executor.cache.project_dir)
     return meta
+
+
+@app.get("/api/project/audio-preview")
+def project_audio_preview(path: str) -> Response:
+    """Demux project media to WAV for transport ``<audio>`` (batch PreviewVideo takes)."""
+    import io
+
+    import numpy as np
+    import soundfile as sf
+
+    pcm, sample_rate, _canonical = _project_media_pcm(path)
+    frames = pcm if pcm.ndim == 1 else pcm.T
+    buf = io.BytesIO()
+    sf.write(buf, np.asarray(frames, dtype=np.float64), sample_rate, format="WAV", subtype="PCM_16")
+    return Response(content=buf.getvalue(), media_type="audio/wav")
+
+
+@app.get("/api/project/waveform")
+def project_waveform(path: str, width: int = 512) -> dict[str, Any]:
+    """Peak waveform for a project media file (same shape as cache waveform).
+
+    Silent / video-only files return an all-zero peak strip (digital silence line).
+    """
+    import numpy as np
+
+    pcm, sample_rate, _canonical = _project_media_pcm(path)
+    mono = pcm.mean(axis=0) if pcm.ndim > 1 else pcm
+    width = max(16, min(int(width), 4096))
+    if len(mono) == 0:
+        return {"peaks": [0.0] * width, "duration": 0.0}
+    chunk = max(1, len(mono) // width)
+    peaks = [float(np.max(np.abs(mono[i : i + chunk]))) for i in range(0, len(mono), chunk)]
+    peaks = peaks[:width]
+    # Pad so the transport always gets a full-width strip (incl. pure silence).
+    if len(peaks) < width:
+        peaks = peaks + [0.0] * (width - len(peaks))
+    return {"peaks": peaks, "duration": float(len(mono) / float(sample_rate))}
 
 
 @app.get("/api/nodes")
@@ -1681,6 +1768,22 @@ def batch_render_endpoint(body: BatchRenderRequest) -> dict[str, Any]:
         )
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/batch/prompts")
+def batch_prompts_endpoint(body: PromptBatchRequest) -> dict[str, Any]:
+    """Offline prompt A/B: one execute per BatchPrompt entry (SaveVideo.done → advance)."""
+    workflow = _workflow_from_dict(body.workflow)
+    try:
+        return run_prompt_batch(
+            _executor,
+            workflow,
+            batch_node_id=body.batch_node_id,
+            save_node_id=body.save_node_id,
+            target_nodes=body.target_nodes,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

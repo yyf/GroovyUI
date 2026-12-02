@@ -388,6 +388,19 @@ export async function fetchWaveform(cacheId: string, width = 128): Promise<{ pea
   return res.json();
 }
 
+/** Peak waveform for a project-relative media path (muxed export MP4, wav, …). */
+export async function fetchProjectWaveform(
+  path: string,
+  width = 128,
+): Promise<{ peaks: number[]; duration: number }> {
+  const query = new URLSearchParams({ path, width: String(width) });
+  const res = await fetch(`${API}/api/project/waveform?${query}`);
+  if (!res.ok) {
+    throw new Error(`Project waveform failed: ${path}`);
+  }
+  return res.json();
+}
+
 export type MeterEnvelopePayload = {
   channels: number[][];
   labels: string[];
@@ -1266,6 +1279,12 @@ export function previewUrl(cacheId: string): string {
 export function projectMediaUrl(path: string): string {
   const params = new URLSearchParams({ path });
   return `${API}/api/project/media?${params.toString()}`;
+}
+
+/** Demux project media to WAV for transport ``<audio>`` (not raw video/mp4). */
+export function projectAudioPreviewUrl(path: string): string {
+  const params = new URLSearchParams({ path });
+  return `${API}/api/project/audio-preview?${params.toString()}`;
 }
 
 export type JobProgressHandler = (job: JobState) => void;

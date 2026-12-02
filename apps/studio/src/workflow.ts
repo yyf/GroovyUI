@@ -184,11 +184,25 @@ const PREVIEW_VIDEO_MIN_H = 68;
 const PREVIEW_VIDEO_MAX_H = 720;
 /** Title row + video top margin + local transport bar — keep in sync with GroovyFlowNode minHeight. */
 const PREVIEW_VIDEO_CHROME_H = 64;
+/** Extra chrome when PreviewVideo has a multi-clip cycle strip. */
+export const PREVIEW_VIDEO_CLIP_STRIP_H = 22;
 /**
  * Node horizontal chrome for PreviewVideo footprint.
  * Matches `.groovy-node` padding `8px 10px` + `1px` border each side (border-box).
  */
 const PREVIEW_VIDEO_CHROME_W = 22;
+
+/** One entry in a PreviewVideo playlist (live render or exported batch take). */
+export type PreviewVideoClip = {
+  path: string;
+  /** Short on-strip label, e.g. `p02` or a prompt crumb. */
+  label?: string;
+  /**
+   * Muxed / GenerateAudio PCM cache id for this take — Space + transport waveform
+   * must use WAV preview, not the MP4 path (``<audio>`` cannot reliably decode video/mp4).
+   */
+  audio_cache_id?: string;
+};
 
 /** Aspect ratio (width / height) from muxed VIDEO job output, else null. */
 export function previewVideoAspect(output?: JobOutput): number | null {
@@ -247,14 +261,240 @@ export function previewVideoPanelSize(
   };
 }
 
-export function previewVideoNodeFootprint(panel: {
-  width: number;
-  height: number;
-}): { width: number; height: number } {
+export function previewVideoNodeFootprint(
+  panel: {
+    width: number;
+    height: number;
+  },
+  options?: { clipCount?: number },
+): { width: number; height: number } {
+  const strip =
+    (options?.clipCount ?? 1) > 1 ? PREVIEW_VIDEO_CLIP_STRIP_H : 0;
   return {
     width: panel.width + PREVIEW_VIDEO_CHROME_W,
-    height: panel.height + PREVIEW_VIDEO_CHROME_H,
+    height: panel.height + PREVIEW_VIDEO_CHROME_H + strip,
   };
+}
+
+function isPreviewClipRecord(value: unknown): value is PreviewVideoClip {
+  return (
+    Boolean(value) &&
+    typeof value === "object" &&
+    typeof (value as PreviewVideoClip).path === "string" &&
+    Boolean(String((value as PreviewVideoClip).path).trim())
+  );
+}
+
+/** Normalize widget / API clip lists; drop empties; optional live fallback. */
+export function normalizePreviewVideoClips(
+  raw: unknown,
+  fallbackPath?: string | null,
+): PreviewVideoClip[] {
+  const clips: PreviewVideoClip[] = [];
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      if (!isPreviewClipRecord(entry)) continue;
+      const path = entry.path.trim().replace(/\\/g, "/");
+      if (!path) continue;
+      const label =
+        typeof entry.label === "string" && entry.label.trim()
+          ? entry.label.trim()
+          : undefined;
+      const audioRaw =
+        typeof (entry as PreviewVideoClip).audio_cache_id === "string"
+          ? String((entry as PreviewVideoClip).audio_cache_id).trim()
+          : "";
+      const clip: PreviewVideoClip = { path };
+      if (label) clip.label = label;
+      if (audioRaw) clip.audio_cache_id = audioRaw;
+      clips.push(clip);
+    }
+  }
+  if (clips.length > 0) return clips;
+  const fallback = typeof fallbackPath === "string" ? fallbackPath.trim() : "";
+  return fallback ? [{ path: fallback.replace(/\\/g, "/") }] : [];
+}
+
+export function clampPreviewClipIndex(index: number, count: number): number {
+  if (count <= 0) return 0;
+  if (!Number.isFinite(index)) return 0;
+  return Math.min(count - 1, Math.max(0, Math.trunc(index)));
+}
+
+/** Cycle playlist index (wrap). Delta > 0 → next. */
+export function cyclePreviewClipIndex(index: number, count: number, delta: number): number {
+  if (count <= 0) return 0;
+  const current = clampPreviewClipIndex(index, count);
+  const step = delta === 0 ? 0 : delta > 0 ? 1 : -1;
+  return (current + step + count) % count;
+}
+
+/** Resolve PreviewVideo playlist from widgets + optional live job path. */
+export function resolvePreviewVideoClips(
+  node: WorkflowNode,
+  livePath?: string | null,
+): PreviewVideoClip[] {
+  if (node.type !== "PreviewVideo") {
+    return normalizePreviewVideoClips(null, livePath);
+  }
+  return normalizePreviewVideoClips(node.widgets.preview_clips, livePath);
+}
+
+export function resolvePreviewClipIndex(node: WorkflowNode, clipCount: number): number {
+  return clampPreviewClipIndex(Number(node.widgets.preview_clip_index ?? 0), clipCount);
+}
+
+/** PreviewVideo nodes that should mirror a SaveVideo export playlist. */
+export function previewVideoIdsForSaveVideo(
+  workflow: Workflow,
+  saveNodeId: string,
+): string[] {
+  const ids: string[] = [];
+  for (const link of workflow.links) {
+    if (link.to[0] !== saveNodeId) continue;
+    if (String(link.type || "").toUpperCase() !== "VIDEO") continue;
+    const src = workflow.nodes.find((node) => node.id === link.from[0]);
+    if (!src) continue;
+    if (src.type === "PreviewVideo") {
+      ids.push(src.id);
+      continue;
+    }
+    // SaveVideo ← MuxVideo with a sibling PreviewVideo on the same VIDEO fan-out.
+    if (src.type === "MuxVideo") {
+      for (const out of workflow.links) {
+        if (out.from[0] !== src.id) continue;
+        if (String(out.type || "").toUpperCase() !== "VIDEO") continue;
+        const pv = workflow.nodes.find((node) => node.id === out.to[0]);
+        if (pv?.type === "PreviewVideo") ids.push(pv.id);
+      }
+    }
+  }
+  return [...new Set(ids)];
+}
+
+export function setPreviewVideoClips(
+  workflow: Workflow,
+  nodeIds: string[],
+  clips: PreviewVideoClip[],
+  clipIndex = 0,
+): Workflow {
+  const wanted = new Set(nodeIds);
+  const normalized = normalizePreviewVideoClips(clips);
+  const index = clampPreviewClipIndex(clipIndex, normalized.length);
+  return {
+    ...workflow,
+    nodes: workflow.nodes.map((node) => {
+      if (!wanted.has(node.id) || node.type !== "PreviewVideo") return node;
+      return {
+        ...node,
+        widgets: {
+          ...node.widgets,
+          preview_clips: normalized,
+          preview_clip_index: index,
+        },
+      };
+    }),
+  };
+}
+
+export function appendPreviewVideoClip(
+  workflow: Workflow,
+  nodeIds: string[],
+  clip: PreviewVideoClip,
+  options?: { select?: boolean },
+): Workflow {
+  const wanted = new Set(nodeIds);
+  const nextClip = normalizePreviewVideoClips([clip])[0];
+  if (!nextClip) return workflow;
+  return {
+    ...workflow,
+    nodes: workflow.nodes.map((node) => {
+      if (!wanted.has(node.id) || node.type !== "PreviewVideo") return node;
+      const existing = normalizePreviewVideoClips(node.widgets.preview_clips);
+      // Same path → refresh label, keep position.
+      const dup = existing.findIndex((entry) => entry.path === nextClip.path);
+      const clips =
+        dup >= 0
+          ? existing.map((entry, i) => (i === dup ? nextClip : entry))
+          : [...existing, nextClip];
+      const select = options?.select !== false;
+      const index = select
+        ? dup >= 0
+          ? dup
+          : clips.length - 1
+        : resolvePreviewClipIndex(node, clips.length);
+      return {
+        ...node,
+        widgets: {
+          ...node.widgets,
+          preview_clips: clips,
+          preview_clip_index: index,
+        },
+      };
+    }),
+  };
+}
+
+export function setPreviewVideoClipIndex(
+  workflow: Workflow,
+  nodeId: string,
+  index: number,
+): Workflow {
+  return {
+    ...workflow,
+    nodes: workflow.nodes.map((node) => {
+      if (node.id !== nodeId || node.type !== "PreviewVideo") return node;
+      const clips = resolvePreviewVideoClips(node);
+      return {
+        ...node,
+        widgets: {
+          ...node.widgets,
+          preview_clip_index: clampPreviewClipIndex(index, clips.length),
+        },
+      };
+    }),
+  };
+}
+
+/** Short strip label for a batch take. */
+export function previewClipLabelForPrompt(index: number, prompt: string, maxLen = 28): string {
+  const crumb = truncatePreviewText(prompt, maxLen)?.replace(/…$/, "")?.trim() || "take";
+  return `p${String(index).padStart(2, "0")} · ${crumb}`;
+}
+
+/**
+ * Project-relative path the PreviewVideo canvas is showing (playlist take or live VIDEO).
+ * Transport / Space prefer demux from this path so duration matches the picture.
+ */
+export function resolvePreviewVideoAuditionPath(
+  node: WorkflowNode,
+  livePath?: string | null,
+): string | null {
+  if (node.type !== "PreviewVideo") return null;
+  const clips = resolvePreviewVideoClips(node, livePath);
+  if (!clips.length) return null;
+  const index = resolvePreviewClipIndex(node, clips.length);
+  const path = clips[index]?.path?.trim();
+  return path || null;
+}
+
+/**
+ * Fallback PCM cache id when PreviewVideo has no on-disk clip path yet.
+ * Prefer the scroll-selected clip's ``audio_cache_id``, else live listen chain.
+ */
+export function resolvePreviewVideoAuditionCacheId(
+  node: WorkflowNode,
+  livePath?: string | null,
+  fallbackListenId?: string | null,
+): string | null {
+  if (node.type !== "PreviewVideo") return fallbackListenId?.trim() || null;
+  const clips = resolvePreviewVideoClips(node, livePath);
+  if (clips.length) {
+    const index = resolvePreviewClipIndex(node, clips.length);
+    const fromClip = clips[index]?.audio_cache_id?.trim();
+    if (fromClip) return fromClip;
+  }
+  return fallbackListenId?.trim() || null;
 }
 
 const PREVIEW_IMAGE_DEFAULT_ASPECT = 1;
@@ -470,10 +710,171 @@ export function truncatePreviewText(text: string, maxLen = 140): string | null {
 
 /** Live Prompt body for canvas chrome — widget text, not last-render output. */
 export function promptWidgetSnippet(node: WorkflowNode, maxLen = 140): string | null {
+  if (node.type === "BatchPrompt") {
+    const prompts = parseBatchPrompts(node.widgets.prompts);
+    if (!prompts.length) return null;
+    const index = Math.max(0, Math.min(prompts.length - 1, Number(node.widgets.index) || 0));
+    return truncatePreviewText(prompts[index] ?? "", maxLen);
+  }
   if (node.type !== "Prompt") return null;
   const raw = node.widgets.text;
   const text = typeof raw === "string" ? raw : raw == null ? "" : String(raw);
   return truncatePreviewText(text, maxLen);
+}
+
+/** Split BatchPrompt ``prompts`` widget (``---`` separators, else one per line). */
+export function parseBatchPrompts(raw: unknown): string[] {
+  const text = typeof raw === "string" ? raw.replace(/\r\n/g, "\n").trim() : "";
+  if (!text) return [];
+  const hasSep =
+    text.includes("\n---\n") || text.startsWith("---\n") || text.includes("\n---");
+  if (hasSep) {
+    const parts: string[] = [];
+    let buf: string[] = [];
+    for (const line of text.split("\n")) {
+      if (line.trim() === "---") {
+        const chunk = buf.join("\n").trim();
+        if (chunk) parts.push(chunk);
+        buf = [];
+      } else {
+        buf.push(line);
+      }
+    }
+    const chunk = buf.join("\n").trim();
+    if (chunk) parts.push(chunk);
+    return parts;
+  }
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
+export type BatchLedState = "ready" | "processing" | "done" | "warning";
+
+export function batchPromptLed(node: WorkflowNode): BatchLedState | null {
+  if (node.type !== "BatchPrompt") return null;
+  const raw = String(node.widgets.led ?? "ready").trim().toLowerCase();
+  if (raw === "processing" || raw === "done" || raw === "warning" || raw === "ready") {
+    return raw;
+  }
+  return "ready";
+}
+
+export function batchPromptProgress(node: WorkflowNode): string | null {
+  if (node.type !== "BatchPrompt") return null;
+  const prompts = parseBatchPrompts(node.widgets.prompts);
+  if (!prompts.length) return null;
+  const index = Math.max(0, Math.min(prompts.length - 1, Number(node.widgets.index) || 0));
+  return `${index + 1}/${prompts.length}`;
+}
+
+export type BatchPromptPaneState = "pending" | "active" | "done" | "warning";
+
+export type BatchPromptPane = {
+  index: number;
+  text: string;
+  state: BatchPromptPaneState;
+};
+
+/** Per-prompt canvas panes for BatchPrompt — edge lit when processed. */
+export function batchPromptPanes(node: WorkflowNode): BatchPromptPane[] | null {
+  if (node.type !== "BatchPrompt") return null;
+  const prompts = parseBatchPrompts(node.widgets.prompts);
+  if (!prompts.length) return [];
+  const led = batchPromptLed(node) ?? "ready";
+  const index = Math.max(0, Math.min(prompts.length - 1, Number(node.widgets.index) || 0));
+  return prompts.map((text, i) => {
+    let state: BatchPromptPaneState = "pending";
+    if (led === "done") {
+      state = "done";
+    } else if (led === "warning") {
+      if (i < index) state = "done";
+      else if (i === index) state = "warning";
+    } else if (led === "processing") {
+      if (i < index) state = "done";
+      else if (i === index) state = "active";
+    }
+    return { index: i, text, state };
+  });
+}
+
+/** Explicit SaveVideo.done → BatchPrompt.advance PING link ids (for edge flash). */
+export function pingLinkIdsForBatch(workflow: Workflow, batchNodeId: string): string[] {
+  const saveIds = new Set(
+    workflow.nodes.filter((node) => node.type === "SaveVideo").map((node) => node.id),
+  );
+  return workflow.links
+    .filter((link) => {
+      if (String(link.type || "").toUpperCase() !== "PING") return false;
+      const [srcId, srcSlot] = link.from;
+      const [dstId, dstSlot] = link.to;
+      return (
+        saveIds.has(String(srcId)) &&
+        Number(srcSlot) === 1 &&
+        String(dstId) === batchNodeId &&
+        Number(dstSlot) === 0
+      );
+    })
+    .map((link) => link.id);
+}
+
+/** BatchPrompt id when SaveVideo.done (PING slot 1) is wired to advance (slot 0). */
+export function findPromptBatchDriver(workflow: Workflow): string | null {
+  const batchIds = new Set(
+    workflow.nodes.filter((node) => node.type === "BatchPrompt").map((node) => node.id),
+  );
+  if (!batchIds.size) return null;
+  const saveIds = new Set(
+    workflow.nodes.filter((node) => node.type === "SaveVideo").map((node) => node.id),
+  );
+  if (!saveIds.size) return null;
+  for (const link of workflow.links) {
+    if (String(link.type || "").toUpperCase() !== "PING") continue;
+    const [srcId, srcSlot] = link.from;
+    const [dstId, dstSlot] = link.to;
+    if (!saveIds.has(String(srcId)) || Number(srcSlot) !== 1) continue;
+    if (batchIds.has(String(dstId)) && Number(dstSlot) === 0) return String(dstId);
+  }
+  return null;
+}
+
+export function patchBatchPromptPass(
+  workflow: Workflow,
+  batchNodeId: string,
+  options: {
+    index: number;
+    led: BatchLedState;
+    saveNodeId?: string | null;
+  },
+): Workflow {
+  const { index, led, saveNodeId } = options;
+  return {
+    ...workflow,
+    nodes: workflow.nodes.map((node) => {
+      if (node.id === batchNodeId) {
+        return {
+          ...node,
+          widgets: { ...node.widgets, index, led },
+        };
+      }
+      if (saveNodeId && node.id === saveNodeId && node.type === "SaveVideo") {
+        const base = String(node.widgets.filename ?? "output.mp4");
+        const dot = base.lastIndexOf(".");
+        const stemRaw = dot >= 0 ? base.slice(0, dot) : base;
+        const suffix = dot >= 0 ? base.slice(dot) : ".mp4";
+        const stem = stemRaw.includes("-p") ? stemRaw.split("-p")[0]! : stemRaw;
+        return {
+          ...node,
+          widgets: {
+            ...node.widgets,
+            filename: `${stem}-p${String(index).padStart(2, "0")}${suffix}`,
+          },
+        };
+      }
+      return node;
+    }),
+  };
 }
 
 /** Short label for canvas LoRA hints (ace-step-cny-lora → cny). */
@@ -559,7 +960,11 @@ export function resolveNodeInspectorOutput(
     };
   }
   // SaveAudio / SaveVideo / SaveImage: keep the written-file STRING payload (path + optional provenance).
+  // SaveVideo may be MULTI (STRING path + PING done).
   if (direct?.type === "STRING" && direct.path) {
+    return direct;
+  }
+  if (direct?.type === "MULTI" && direct.outputs?.some((slot) => slot.type === "STRING" && slot.path)) {
     return direct;
   }
   // Keep MULTI (SAMPLE_CHECK+AUDIO, AUTHENTICITY+AUDIO, stems, …) so the Outputs
@@ -576,8 +981,18 @@ export function previewListenId(output?: JobOutput, slot = 0): string | null {
   return previewCacheId(slotOutput) ?? previewMidiId(slotOutput);
 }
 
+function stringSlotFromOutput(output?: JobOutput): JobOutput | undefined {
+  if (!output) return undefined;
+  if (output.type === "STRING") return output;
+  if (output.type === "MULTI" && output.outputs?.length) {
+    return output.outputs.find((slot) => slot.type === "STRING" && slot.path);
+  }
+  return undefined;
+}
+
 export function savedFilePath(output?: JobOutput): string | null {
-  if (output?.type === "STRING" && output.path) return output.path;
+  const file = stringSlotFromOutput(output);
+  if (file?.type === "STRING" && file.path) return file.path;
   if (output?.type === "TEXT" && output.text && /\.(wav|flac|aiff|mp3|ogg|opus)$/i.test(output.text)) {
     return output.text;
   }
@@ -585,9 +1000,8 @@ export function savedFilePath(output?: JobOutput): string | null {
 }
 
 export function savedProvenancePath(output?: JobOutput): string | null {
-  return output?.type === "STRING" && output.provenance_path
-    ? output.provenance_path
-    : null;
+  const file = stringSlotFromOutput(output);
+  return file?.type === "STRING" && file.provenance_path ? file.provenance_path : null;
 }
 
 /** Join SaveAudio path + filename widgets into a project-relative output path. */
@@ -625,6 +1039,9 @@ const WIREABLE_INPUT_TYPES = new Set([
   "VIDEO",
   "IMAGE",
   "GENERATE_LOG",
+  // Optional BatchPrompt.advance — without this, schemaInputSockets drops the
+  // handle and SaveVideo.done → advance edges have nowhere to attach on canvas.
+  "PING",
 ]);
 
 /** Widget-only params — never auto-wired or shown as canvas handles. */
@@ -826,6 +1243,23 @@ const NODE_SOCKET_FALLBACKS: Record<
   SaveGenerateLog: {
     inputs: [{ name: "log", type: "GENERATE_LOG", slot: 0 }],
     outputs: [{ name: "path", type: "STRING", slot: 0 }],
+  },
+  // SaveVideo.done (PING) + BatchPrompt.advance must exist before /api/nodes loads,
+  // or the explicit rescore ping edge has no handles and disappears on canvas.
+  SaveVideo: {
+    inputs: [{ name: "video", type: "VIDEO", slot: 0 }],
+    outputs: [
+      { name: "path", type: "STRING", slot: 0 },
+      { name: "done", type: "PING", slot: 1 },
+    ],
+  },
+  BatchPrompt: {
+    inputs: [{ name: "advance", type: "PING", optional: true, slot: 0 }],
+    outputs: [{ name: "text", type: "TEXT", slot: 0 }],
+  },
+  Prompt: {
+    inputs: [],
+    outputs: [{ name: "text", type: "TEXT", slot: 0 }],
   },
 };
 
@@ -1344,7 +1778,6 @@ export function workflowToFlowNodes(
           : undefined;
       const channelCount = resolveIoChannelCount(workflow, n.id, loadAudioChannels, outputs);
       const listenOut = resolveNodeListenOutput(workflow, n.id, outputs);
-      const auditionReady = nodeHasListenableOutput(workflow, n.id, outputs);
       const canAudition = nodeSupportsAudition(n.type, outputSockets);
       // Channel chip: always for Load/Preview/SaveAudio; also for headphone-capable nodes
       // once metrics / upstream count / MIDI→mono synth is known.
@@ -1389,17 +1822,34 @@ export function workflowToFlowNodes(
         n.type === "PreviewImage" || imagePathForNode
           ? previewImagePanelSize(n, jobOut)
           : null;
+      const liveVideoPath =
+        n.type === "PreviewVideo" ? previewVideoPath(jobOut) : null;
+      const previewClips =
+        n.type === "PreviewVideo"
+          ? resolvePreviewVideoClips(n, liveVideoPath)
+          : [];
+      const previewClipIndex =
+        n.type === "PreviewVideo"
+          ? resolvePreviewClipIndex(n, previewClips.length)
+          : 0;
+      const activePreviewClip = previewClips[previewClipIndex] ?? previewClips[0];
+      const auditionReady =
+        nodeHasListenableOutput(workflow, n.id, outputs) ||
+        (n.type === "PreviewVideo" && Boolean(activePreviewClip?.path));
       const mediaFootprint = videoPanel
-        ? previewVideoNodeFootprint(videoPanel)
+        ? previewVideoNodeFootprint(videoPanel, { clipCount: previewClips.length })
         : imagePanel
           ? previewImageNodeFootprint(imagePanel)
           : null;
+      const batchFootprint =
+        n.type === "BatchPrompt" ? estimateNodeSize(n) : null;
+      const fixedFootprint = mediaFootprint ?? batchFootprint;
       return {
         id: n.id,
         type: "groovy",
         position: n.pos ?? { x: 0, y: 0 },
-        style: mediaFootprint
-          ? { width: mediaFootprint.width, height: mediaFootprint.height }
+        style: fixedFootprint
+          ? { width: fixedFootprint.width, height: fixedFootprint.height }
           : undefined,
         data: {
           label: n.type,
@@ -1412,11 +1862,20 @@ export function workflowToFlowNodes(
           modelHint: nodeModelHint(workflow, n) ?? undefined,
           previewText:
             // Meter levels live in Inspector only — keep canvas light.
-            n.type === "Meter"
+            // BatchPrompt uses batchPanes instead of a single preview strip.
+            n.type === "Meter" || n.type === "BatchPrompt"
               ? undefined
               : promptWidgetSnippet(n) ?? previewTextSnippet(jobOut, 140) ?? undefined,
+          batchLed: batchPromptLed(n) ?? undefined,
+          batchProgress: batchPromptProgress(n) ?? undefined,
+          batchPanes: batchPromptPanes(n) ?? undefined,
           previewVideoPath:
-            n.type === "PreviewVideo" ? previewVideoPath(jobOut) ?? undefined : undefined,
+            n.type === "PreviewVideo"
+              ? activePreviewClip?.path ?? liveVideoPath ?? undefined
+              : undefined,
+          previewVideoClips:
+            n.type === "PreviewVideo" && previewClips.length > 0 ? previewClips : undefined,
+          previewClipIndex: n.type === "PreviewVideo" ? previewClipIndex : undefined,
           previewVideoWidth: videoPanel?.width,
           previewVideoHeight: videoPanel?.height,
           previewVideoAspect: videoPanel?.aspect,
@@ -1454,12 +1913,18 @@ export function workflowToFlowNodes(
   return nodes;
 }
 
-export function workflowToFlowEdges(workflow: Workflow, activeEdgeIds?: Set<string>): Edge[] {
+export function workflowToFlowEdges(
+  workflow: Workflow,
+  activeEdgeIds?: Set<string>,
+  pingFlashEdgeIds?: Set<string>,
+): Edge[] {
   const links = rewriteLinksForCollapsedGroups(workflow);
   return links.map((l: WorkflowLink) => {
     const typeClass = edgeTypeClass(l.type);
     const active = activeEdgeIds?.has(l.id) ?? false;
+    const pingFlash = pingFlashEdgeIds?.has(l.id) ?? false;
     const color = resolveEdgeStroke(l.type, l.color);
+    const lit = active || pingFlash;
     return {
       id: l.id,
       source: l.from[0],
@@ -1467,14 +1932,20 @@ export function workflowToFlowEdges(workflow: Workflow, activeEdgeIds?: Set<stri
       sourceHandle: String(l.from[1]),
       targetHandle: String(l.to[1]),
       label: l.type,
-      className: [typeClass, active ? "groovy-edge--active" : ""].filter(Boolean).join(" "),
-      animated: active,
+      className: [
+        typeClass,
+        active ? "groovy-edge--active" : "",
+        pingFlash ? "groovy-edge--ping-flash" : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+      animated: lit,
       style: {
         stroke: color,
-        strokeWidth: active ? 3 : 2,
+        strokeWidth: lit ? 3 : 2,
         // CSS vars so type/selected stylesheet rules cannot clobber palette colors.
         ["--edge-stroke" as string]: color,
-        ["--edge-stroke-width" as string]: active ? 3 : 2,
+        ["--edge-stroke-width" as string]: lit ? 3 : 2,
         ["--edge-glow" as string]: color,
       },
       selectable: true,
@@ -2049,14 +2520,27 @@ export function withAuthenticityRenderTargets(workflow: Workflow, targets: strin
   return [...new Set([...targets, ...extra])];
 }
 
-/** Terminal nodes (no outgoing edges) — render-all executes each chain to its sink. */
+/** Terminal nodes (no outgoing *dataflow* edges) — render-all executes each chain to its sink. */
 export function resolveRenderAllTargets(workflow: Workflow): string[] {
-  const sources = new Set(workflow.links.map((link) => link.from[0]));
-  const terminals = workflow.nodes.filter((node) => !sources.has(node.id)).map((node) => node.id);
+  // PING is orchestration-only (SaveVideo.done → BatchPrompt.advance). Counting it as a
+  // dataflow edge wrongly drops SaveVideo from render-all, so prompt batches never export.
+  const sources = new Set(
+    workflow.links
+      .filter((link) => String(link.type || "").toUpperCase() !== "PING")
+      .map((link) => link.from[0]),
+  );
+  const terminals = workflow.nodes
+    .filter((node) => !sources.has(node.id) && node.type !== "Note")
+    .map((node) => node.id);
   if (terminals.length > 0) return terminals;
 
   const sinks = workflow.nodes
-    .filter((node) => isAudioPreviewType(node.type) || node.type === "SaveAudio")
+    .filter(
+      (node) =>
+        isAudioPreviewType(node.type) ||
+        node.type === "SaveAudio" ||
+        node.type === "SaveVideo",
+    )
     .map((node) => node.id);
   if (sinks.length > 0) return sinks;
 
@@ -2410,7 +2894,8 @@ export function estimateNodeSize(node: WorkflowNode): { width: number; height: n
       break;
     case "PreviewVideo": {
       const panel = previewVideoPanelSize(node);
-      const footprint = previewVideoNodeFootprint(panel);
+      const clipCount = resolvePreviewVideoClips(node).length;
+      const footprint = previewVideoNodeFootprint(panel, { clipCount });
       width = footprint.width;
       height = footprint.height;
       break;
@@ -2428,6 +2913,12 @@ export function estimateNodeSize(node: WorkflowNode): { width: number; height: n
       width = 210;
       height = 100;
       break;
+    case "BatchPrompt": {
+      // Slightly wider than Note min so LED "READY 1/10" fits; panes scroll inside.
+      width = 236;
+      height = 280;
+      break;
+    }
     case "GenerateSpeech":
       // Named inlets + audio/log outlets.
       width = 210;
@@ -2560,6 +3051,9 @@ export function layoutWorkflowNodes(workflow: Workflow): Workflow {
     changed = false;
     guard += 1;
     for (const link of workflow.links) {
+      // PING is orchestration feedback (SaveVideo.done → BatchPrompt), not dataflow.
+      // Including it creates a layer cycle and flings nodes across the canvas.
+      if (String(link.type || "").toUpperCase() === "PING") continue;
       const fromId = link.from[0];
       const toId = link.to[0];
       if (!layer.has(fromId) || !layer.has(toId)) continue;

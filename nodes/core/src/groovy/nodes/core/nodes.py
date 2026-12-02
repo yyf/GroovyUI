@@ -77,6 +77,7 @@ def register_all() -> None:
         VerifySamples,
         AuthenticitySummary,
         Prompt,
+        BatchPrompt,
         LoadMIDI,
         ChannelConvert,
         ChannelMerge,
@@ -327,11 +328,12 @@ class SplitVideo(GroovyNode):
         try:
             pcm, sample_rate = read_audio_pcm(resolved)
         except Exception:
-            # Silent source: emit matching-length zeros so rescore graphs still run.
+            # Silent / audio-less source (common for AI video exports): emit matching-length
+            # *stereo* zeros so ACE-Step cover / stereo Mux paths don't see mono silence.
             duration = probe_video_duration_seconds(resolved) or 1.0
             sample_rate = 48_000
             frames = max(1, int(round(float(duration) * sample_rate)))
-            pcm = np.zeros((1, frames), dtype=np.float64)
+            pcm = np.zeros((2, frames), dtype=np.float64)
 
         audio = AudioBuffer.from_planar(pcm, sample_rate, source_node_type="SplitVideo")
         self._ctx.cache.write_audio(audio, pcm)
@@ -1143,7 +1145,8 @@ class SaveVideo(GroovyNode):
     DETERMINISTIC = True
     CACHEABLE = False
     PROVENANCE_CLASS = "human_edited"
-    RETURN_TYPES = ("STRING",)
+    RETURN_TYPES = ("STRING", "PING")
+    OUTPUT_NAMES = ("path", "done")
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -1167,6 +1170,14 @@ class SaveVideo(GroovyNode):
             },
         }
 
+    @classmethod
+    def describe(cls) -> dict:
+        schema = super().describe()
+        schema["outputs"] = [
+            {"name": name, "type": typ} for name, typ in zip(cls.OUTPUT_NAMES, cls.RETURN_TYPES)
+        ]
+        return schema
+
     @staticmethod
     def _resolve_output_relative(path: str, filename: str) -> str:
         folder = (path or "").strip().strip("/")
@@ -1186,9 +1197,11 @@ class SaveVideo(GroovyNode):
         path = Path(relative)
         return str(path.with_name(f"{path.stem}-{stamp}{path.suffix or '.mp4'}"))
 
-    def run(self, **kwargs) -> tuple[str]:
+    def run(self, **kwargs) -> tuple:
         if not self._ctx:
             raise RuntimeError("Node context not bound")
+        from groovy.executor.ping import PingEvent
+
         video_in = kwargs.get("video")
         if not isinstance(video_in, VideoClip):
             raise TypeError("SaveVideo needs VIDEO input (wire MuxVideo / PreviewVideo).")
@@ -1250,8 +1263,8 @@ class SaveVideo(GroovyNode):
             raise RuntimeError(
                 f"SaveVideo could not write video or provenance sidecar for {relative}: {exc}"
             ) from exc
-        # Return project-relative path (under workspace / project dir) for studio reveal UX.
-        return (relative,)
+        # path for studio reveal; done PING advances BatchPrompt between offline renders.
+        return (relative, PingEvent(fired=True, message=relative))
 
 
 @register_node
@@ -1993,6 +2006,130 @@ class Prompt(GroovyNode):
 
     def run(self, text: str = "Hello from GroovyUI.", **kwargs) -> tuple[str]:
         return (str(kwargs.get("text", text)),)
+
+
+def _parse_batch_prompts(raw: str) -> list[str]:
+    """Split BatchPrompt ``prompts`` widget into ordered non-empty entries.
+
+    Prefer ``---`` separators (multi-line prompts). If none, one prompt per
+    non-empty line.
+    """
+    text = str(raw or "").replace("\r\n", "\n").strip()
+    if not text:
+        return []
+    if "\n---\n" in f"\n{text}\n" or text.startswith("---\n") or "\n---" in text:
+        parts = []
+        buf: list[str] = []
+        for line in text.split("\n"):
+            if line.strip() == "---":
+                chunk = "\n".join(buf).strip()
+                if chunk:
+                    parts.append(chunk)
+                buf = []
+            else:
+                buf.append(line)
+        chunk = "\n".join(buf).strip()
+        if chunk:
+            parts.append(chunk)
+        return parts
+    return [line.strip() for line in text.split("\n") if line.strip()]
+
+
+@register_node
+class BatchPrompt(GroovyNode):
+    """Fixed prompt list for offline rescore / A-B exploration (graph-local queue).
+
+    Explicit wiring (required for auto-batch):
+      SaveVideo.done (PING) → BatchPrompt.advance
+      BatchPrompt.text → GenerateAudio
+
+    Studio runs one offline ``execute`` per prompt; the PING edge flashes when
+    a save completes and advances the queue. Not a live bang bus or new
+    executor architecture — same DAG pass, outer task sequence only.
+
+    Canvas shows one pane per prompt; pane edge lights when that entry is done.
+    LED widget ``led``: ready | processing | done | warning.
+    """
+
+    CATEGORY = "GroovyUI/Core"
+    EXPORT_TIER = "STUDIO_ONLY"
+    SAMPLE_ACCURATE = True
+    DETERMINISTIC = True
+    CACHEABLE = False
+    PROVENANCE_CLASS = "human_edited"
+    RETURN_TYPES = ("TEXT",)
+    OUTPUT_NAMES = ("text",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {},
+            "optional": {
+                "advance": (
+                    "PING",
+                    {
+                        "description": (
+                            "Wire SaveVideo.done here to auto-advance through prompts "
+                            "between offline renders."
+                        ),
+                    },
+                ),
+                "prompts": (
+                    "STRING",
+                    {
+                        "default": (
+                            "cinematic transit underscore: rainy neon megastation, "
+                            "soft multirotor Doppler, dark pad, instrumental\n"
+                            "---\n"
+                            "classic cyberpunk noir pad: wet neon plaza, analog bloom, "
+                            "distant rain, instrumental, no drums"
+                        ),
+                        "multiline": True,
+                        "description": (
+                            "Prompt list. Separate entries with a line containing only --- "
+                            "(or one prompt per line if no ---)."
+                        ),
+                    },
+                ),
+                "index": (
+                    "INT",
+                    {
+                        "default": 0,
+                        "min": 0,
+                        "max": 256,
+                        "description": "Active prompt index (batch loop updates this).",
+                    },
+                ),
+                "led": (
+                    "STRING",
+                    {
+                        "default": "ready",
+                        "description": "Batch LED: ready | processing | done | warning",
+                    },
+                ),
+                "language": ("STRING", {"default": "en"}),
+            },
+        }
+
+    @classmethod
+    def describe(cls) -> dict:
+        schema = super().describe()
+        schema["outputs"] = [{"name": "text", "type": "TEXT"}]
+        return schema
+
+    def run(self, **kwargs) -> tuple[str]:
+        prompts = _parse_batch_prompts(str(kwargs.get("prompts", "")))
+        if not prompts:
+            raise ValueError(
+                "BatchPrompt has no prompts — add text separated by --- (or one per line)."
+            )
+        index = int(kwargs.get("index", 0) or 0)
+        if index < 0 or index >= len(prompts):
+            raise ValueError(
+                f"BatchPrompt index {index} out of range for {len(prompts)} prompt(s)."
+            )
+        # advance PING is consumed by the outer batch orchestrator (not same-pass).
+        return (prompts[index],)
 
 
 @register_node

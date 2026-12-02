@@ -30,6 +30,7 @@ import {
   fetchModelCard,
   findMissingWorkflowModels,
   installModelWithProgress,
+  fetchProjectWaveform,
   fetchWaveform,
   fetchMidiRoll,
   listTemplates,
@@ -38,6 +39,7 @@ import {
   deleteUserTemplate,
   planCreativeAgent,
   previewUrl,
+  projectAudioPreviewUrl,
   uploadProjectAudio,
   type TemplateListItem,
 } from "./api";
@@ -151,6 +153,18 @@ import {
   resolveTargetNode,
   withAuthenticityRenderTargets,
   findUpstreamLoadAudio,
+  appendPreviewVideoClip,
+  findPromptBatchDriver,
+  parseBatchPrompts,
+  patchBatchPromptPass,
+  pingLinkIdsForBatch,
+  previewClipLabelForPrompt,
+  previewVideoIdsForSaveVideo,
+  previewVideoPath,
+  resolvePreviewVideoAuditionCacheId,
+  resolvePreviewVideoAuditionPath,
+  setPreviewVideoClipIndex,
+  setPreviewVideoClips,
   lockPreviewImageSize,
   lockPreviewVideoSize,
   previewImageAspect,
@@ -273,6 +287,9 @@ export default function App() {
     maxPitch: number;
   } | null>(null);
   const [activeEdgeIds, setActiveEdgeIds] = useState<Set<string>>(new Set());
+  /** Brief flash on SaveVideo→BatchPrompt PING when a batch pass completes. */
+  const [pingFlashEdgeIds, setPingFlashEdgeIds] = useState<Set<string>>(new Set());
+  const pingFlashTimerRef = useRef<number | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   /** Set synchronously before auditionNonce so play events highlight the right path. */
   const auditionTargetRef = useRef<string | null>(null);
@@ -429,8 +446,8 @@ export default function App() {
     return () => window.clearInterval(timer);
   }, [running]);
   const flowEdges = useMemo(
-    () => (workflow ? workflowToFlowEdges(workflow, activeEdgeIds) : []),
-    [workflow, activeEdgeIds],
+    () => (workflow ? workflowToFlowEdges(workflow, activeEdgeIds, pingFlashEdgeIds) : []),
+    [workflow, activeEdgeIds, pingFlashEdgeIds],
   );
   const flowNodeSyncKey = useMemo(() => flowNodesSyncKey(flowNodes), [flowNodes]);
   const [nodes, setNodes, applyNodeChanges] = useNodesState<Node>([]);
@@ -996,9 +1013,16 @@ export default function App() {
     [setWorkflow],
   );
 
+  const patchPreviewVideoClipIndex = useCallback(
+    (nodeId: string, index: number) => {
+      setWorkflow((prev) => (prev ? setPreviewVideoClipIndex(prev, nodeId, index) : prev));
+    },
+    [setWorkflow],
+  );
+
   const previewVideoSizeApi = useMemo(
-    () => ({ patchSize: patchPreviewVideoSize }),
-    [patchPreviewVideoSize],
+    () => ({ patchSize: patchPreviewVideoSize, setClipIndex: patchPreviewVideoClipIndex }),
+    [patchPreviewVideoClipIndex, patchPreviewVideoSize],
   );
 
   const patchTrajectoryAuthor = useCallback(
@@ -1080,7 +1104,7 @@ export default function App() {
     async (targetNodeId?: string, renderAll = false, autoAudition = false) => {
       if (!workflow) return false;
       const singleTarget = targetNodeId ?? resolveTargetNode(workflow, selectedNodeId);
-      const targets = withAuthenticityRenderTargets(
+      let targets = withAuthenticityRenderTargets(
         workflow,
         renderAll ? resolveRenderAllTargets(workflow) : singleTarget ? [singleTarget] : [],
       );
@@ -1128,70 +1152,197 @@ export default function App() {
         let lastRunningNode: string | undefined;
         const forceRebuild = forceRebuildNext;
         if (forceRebuild) setForceRebuildNext(false);
-        const execution = await executeWorkflow(
-          workflow,
-          targets,
-          (update) => {
-            setLastProgressAt(Date.now());
-            if (update.current_node) {
-              const previousRunning = lastRunningNode;
-              lastRunningNode = update.current_node;
-              setCurrentNode(update.current_node);
-              setNodeStatus((prev) =>
-                nodeStatusOnProgress(prev, update.current_node!, previousRunning),
-              );
-            }
-            if (update.message) {
-              setRenderMessage(update.message);
-            }
-            if (update.progress != null) {
-              setProgress(update.progress);
-            }
-          },
-          { forceRebuild },
-        );
-        activeExecutionRef.current = execution;
-        const job = await execution.promise;
-        activeExecutionRef.current = null;
 
-        setLastJob(job);
+        const batchNodeId = findPromptBatchDriver(workflow);
+        const batchNode = batchNodeId
+          ? workflow.nodes.find((node) => node.id === batchNodeId)
+          : undefined;
+        const batchPrompts = batchNode ? parseBatchPrompts(batchNode.widgets.prompts) : [];
+        const saveVideoId = workflow.nodes.find((node) => node.type === "SaveVideo")?.id;
+        const runPromptBatch =
+          Boolean(batchNodeId) &&
+          batchPrompts.length > 0 &&
+          (renderAll ||
+            targets.some((id) => {
+              const node = workflow.nodes.find((item) => item.id === id);
+              return id === batchNodeId || node?.type === "SaveVideo";
+            }));
+        // Always execute SaveVideo on each prompt pass (PING wire is not a dataflow dep).
+        if (runPromptBatch && saveVideoId) {
+          targets = [...new Set([...targets, saveVideoId])];
+        }
+
+        const onProgress = (update: {
+          current_node?: string;
+          message?: string;
+          progress?: number;
+        }) => {
+          setLastProgressAt(Date.now());
+          if (update.current_node) {
+            const previousRunning = lastRunningNode;
+            lastRunningNode = update.current_node;
+            setCurrentNode(update.current_node);
+            setNodeStatus((prev) =>
+              nodeStatusOnProgress(prev, update.current_node!, previousRunning),
+            );
+          }
+          if (update.message) {
+            setRenderMessage(update.message);
+          }
+          if (update.progress != null) {
+            setProgress(update.progress);
+          }
+        };
+
+        let working = workflow;
+        let job: JobState;
+        let batchCompleted = 0;
+
+        if (runPromptBatch && batchNodeId) {
+          job = { status: "failed", outputs: {}, error: "Prompt batch did not run" };
+          const playlistPreviewIds = saveVideoId
+            ? previewVideoIdsForSaveVideo(working, saveVideoId)
+            : [];
+          if (playlistPreviewIds.length) {
+            working = setPreviewVideoClips(working, playlistPreviewIds, [], 0);
+            setWorkflow(working);
+          }
+          for (let index = 0; index < batchPrompts.length; index += 1) {
+            working = patchBatchPromptPass(working, batchNodeId, {
+              index,
+              led: "processing",
+              saveNodeId: saveVideoId,
+            });
+            setWorkflow(working);
+            setStatus(`Prompt batch ${index + 1}/${batchPrompts.length}…`);
+            setProgress(index / batchPrompts.length);
+            const execution = await executeWorkflow(
+              working,
+              targets,
+              onProgress,
+              { forceRebuild: forceRebuild || index > 0 },
+            );
+            activeExecutionRef.current = execution;
+            job = await execution.promise;
+            activeExecutionRef.current = null;
+            setLastJob(job);
+            if (job.status !== "completed") {
+              working = patchBatchPromptPass(working, batchNodeId, {
+                index,
+                led: "warning",
+                saveNodeId: saveVideoId,
+              });
+              setWorkflow(working);
+              break;
+            }
+            batchCompleted += 1;
+            const savedPath = saveVideoId
+              ? savedFilePath(job.outputs?.[saveVideoId])
+              : null;
+            if (savedPath && playlistPreviewIds.length) {
+              const audioCacheId =
+                playlistPreviewIds
+                  .map((id) => resolveNodeListenId(working, id, job.outputs))
+                  .find((id): id is string => Boolean(id)) ?? undefined;
+              working = appendPreviewVideoClip(
+                working,
+                playlistPreviewIds,
+                {
+                  path: savedPath,
+                  label: previewClipLabelForPrompt(index, batchPrompts[index] ?? ""),
+                  ...(audioCacheId ? { audio_cache_id: audioCacheId } : {}),
+                },
+                { select: true },
+              );
+              setWorkflow(working);
+            }
+            // Explicit PING wire activity: light SaveVideo.done → BatchPrompt.advance.
+            const pingIds = pingLinkIdsForBatch(working, batchNodeId);
+            if (pingIds.length) {
+              if (pingFlashTimerRef.current != null) {
+                window.clearTimeout(pingFlashTimerRef.current);
+              }
+              setPingFlashEdgeIds(new Set(pingIds));
+              pingFlashTimerRef.current = window.setTimeout(() => {
+                setPingFlashEdgeIds(new Set());
+                pingFlashTimerRef.current = null;
+              }, 1100);
+            }
+          }
+          if (job.status === "completed") {
+            working = patchBatchPromptPass(working, batchNodeId, {
+              index: Math.max(0, batchPrompts.length - 1),
+              led: "done",
+              saveNodeId: saveVideoId,
+            });
+            setWorkflow(working);
+          }
+        } else {
+          const execution = await executeWorkflow(
+            working,
+            targets,
+            onProgress,
+            { forceRebuild },
+          );
+          activeExecutionRef.current = execution;
+          job = await execution.promise;
+          activeExecutionRef.current = null;
+          setLastJob(job);
+        }
+
         if (job.status === "completed") {
           setFailedNodeId(null);
           const outputs = job.outputs ?? {};
           // Lock PreviewVideo / PreviewImage canvas size to source aspect once dims are known.
+          // Non-batch renders reset the playlist to the live take (batch builds its own list).
           setWorkflow((prev) => {
             if (!prev) return prev;
             let changed = false;
             const nodes = prev.nodes.map((node) => {
               if (node.type !== "PreviewVideo" && node.type !== "PreviewImage") return node;
+              let next = node;
+              if (node.type === "PreviewVideo" && !runPromptBatch) {
+                const live = previewVideoPath(outputs[node.id]);
+                if (live) {
+                  next = {
+                    ...next,
+                    widgets: {
+                      ...next.widgets,
+                      preview_clips: [{ path: live, label: "Live" }],
+                      preview_clip_index: 0,
+                    },
+                  };
+                  changed = true;
+                }
+              }
               const aspect =
-                node.type === "PreviewImage"
-                  ? previewImageAspect(outputs[node.id])
-                  : previewVideoAspect(outputs[node.id]);
-              if (!aspect) return node;
-              const baseW = Number(node.widgets.preview_width) || 240;
+                next.type === "PreviewImage"
+                  ? previewImageAspect(outputs[next.id])
+                  : previewVideoAspect(outputs[next.id]);
+              if (!aspect) return next;
+              const baseW = Number(next.widgets.preview_width) || 240;
               const locked =
-                node.type === "PreviewImage"
+                next.type === "PreviewImage"
                   ? lockPreviewImageSize("preview_width", baseW, aspect)
                   : lockPreviewVideoSize("preview_width", baseW, aspect);
               if (
-                Number(node.widgets.preview_width) === locked.preview_width &&
-                Number(node.widgets.preview_height) === locked.preview_height
+                Number(next.widgets.preview_width) === locked.preview_width &&
+                Number(next.widgets.preview_height) === locked.preview_height
               ) {
-                return node;
+                return next;
               }
               changed = true;
-              return { ...node, widgets: { ...node.widgets, ...locked } };
+              return { ...next, widgets: { ...next.widgets, ...locked } };
             });
             return changed ? { ...prev, nodes } : prev;
           });
-          setNodeStatus((prev) => ({ ...prev, ...cachedStatusFromOutputs(workflow, outputs) }));
+          setNodeStatus((prev) => ({ ...prev, ...cachedStatusFromOutputs(working, outputs) }));
           let auditionNodeId: string | null = null;
-          const videoPreviewId = preferredVideoPreviewNodeId(workflow, outputs);
+          const videoPreviewId = preferredVideoPreviewNodeId(working, outputs);
           if (autoAudition) {
             recordActivationMilestone("render_completed");
             // Prefer muxed VIDEO preview selection when present (A/V in Node Helper).
-            auditionNodeId = preferredAuditionNodeId(workflow, outputs);
+            auditionNodeId = preferredAuditionNodeId(working, outputs);
             const selectId = videoPreviewId ?? auditionNodeId;
             if (selectId) {
               setNodes((current) =>
@@ -1203,7 +1354,7 @@ export default function App() {
             }
             // Prefer PreviewVideo selection (on-node video); transport auditions its muxed PCM.
             const playId =
-              videoPreviewId && resolveNodeListenId(workflow, videoPreviewId, outputs)
+              videoPreviewId && resolveNodeListenId(working, videoPreviewId, outputs)
                 ? videoPreviewId
                 : auditionNodeId;
             if (playId) {
@@ -1228,7 +1379,7 @@ export default function App() {
           }
           const savedOutput = targets
             .map((nodeId) => {
-              const node = workflow.nodes.find((n) => n.id === nodeId);
+              const node = working.nodes.find((n) => n.id === nodeId);
               return node?.type === "SaveAudio" ||
                 node?.type === "SaveVideo" ||
                 node?.type === "SaveImage" ||
@@ -1240,7 +1391,7 @@ export default function App() {
           const saved = savedFilePath(savedOutput);
           const provenance = savedProvenancePath(savedOutput);
           const savedKind = targets
-            .map((nodeId) => workflow.nodes.find((n) => n.id === nodeId)?.type)
+            .map((nodeId) => working.nodes.find((n) => n.id === nodeId)?.type)
             .find(
               (type) =>
                 type === "SaveVideo" ||
@@ -1249,31 +1400,33 @@ export default function App() {
                 type === "SaveAudio",
             );
           setStatus(
-            saved && provenance
-              ? savedKind === "SaveImage"
-                ? `Saved image + provenance: ${saved}`
-                : savedKind === "SaveVideo"
-                  ? `Saved video + provenance: ${saved}`
-                  : savedKind === "SaveMidi"
-                    ? `Saved MIDI + provenance: ${saved}`
-                    : `Saved audio + provenance: ${saved}`
-              : saved
-                ? savedKind === "SaveVideo"
-                  ? `Saved video to ${saved}`
-                  : savedKind === "SaveImage"
-                    ? `Saved image to ${saved}`
+            runPromptBatch
+              ? `Prompt batch done — ${batchCompleted}/${batchPrompts.length} saved`
+              : saved && provenance
+                ? savedKind === "SaveImage"
+                  ? `Saved image + provenance: ${saved}`
+                  : savedKind === "SaveVideo"
+                    ? `Saved video + provenance: ${saved}`
                     : savedKind === "SaveMidi"
-                      ? `Saved MIDI to ${saved}`
-                      : `Saved to ${saved}`
-                : autoAudition && !auditionNodeId && !videoPreviewId
-                  ? "Render complete — PreviewAudio produced no listenable output"
-                  : videoPreviewId
-                    ? "Render complete — play muxed video in Node Helper → Outputs"
-                    : "Render complete — click Play to audition",
+                      ? `Saved MIDI + provenance: ${saved}`
+                      : `Saved audio + provenance: ${saved}`
+                : saved
+                  ? savedKind === "SaveVideo"
+                    ? `Saved video to ${saved}`
+                    : savedKind === "SaveImage"
+                      ? `Saved image to ${saved}`
+                      : savedKind === "SaveMidi"
+                        ? `Saved MIDI to ${saved}`
+                        : `Saved to ${saved}`
+                  : autoAudition && !auditionNodeId && !videoPreviewId
+                    ? "Render complete — PreviewAudio produced no listenable output"
+                    : videoPreviewId
+                      ? "Render complete — play muxed video in Node Helper → Outputs"
+                      : "Render complete — click Play to audition",
           );
         } else if (job.status === "cancelled") {
           const outputs = job.outputs ?? {};
-          setNodeStatus((prev) => ({ ...prev, ...cachedStatusFromOutputs(workflow, outputs) }));
+          setNodeStatus((prev) => ({ ...prev, ...cachedStatusFromOutputs(working, outputs) }));
           setStatus("Cancelled — completed nodes kept");
         } else {
           const message = formatJobError(job.error);
@@ -1281,7 +1434,7 @@ export default function App() {
           if (job.outputs && Object.keys(job.outputs).length > 0) {
             setNodeStatus((prev) => ({
               ...prev,
-              ...cachedStatusFromOutputs(workflow, job.outputs ?? {}),
+              ...cachedStatusFromOutputs(working, job.outputs ?? {}),
             }));
           }
           if (lastRunningNode) {
@@ -1323,27 +1476,43 @@ export default function App() {
     });
   }, [cancelling]);
 
+  const nodeHasTransportAudition = useCallback(
+    (nodeId: string) => {
+      if (!workflow) return false;
+      if (resolveNodeListenId(workflow, nodeId, lastJob?.outputs)) return true;
+      const node = workflow.nodes.find((entry) => entry.id === nodeId);
+      if (node?.type !== "PreviewVideo") return false;
+      return Boolean(
+        resolvePreviewVideoAuditionPath(
+          node,
+          previewVideoPath(lastJob?.outputs?.[nodeId]),
+        ),
+      );
+    },
+    [lastJob?.outputs, workflow],
+  );
+
   const auditionNode = useCallback(
     (nodeId: string) => {
       if (!workflow) return;
       setNodes((current) => current.map((node) => ({ ...node, selected: node.id === nodeId })));
-      if (!resolveNodeListenId(workflow, nodeId, lastJob?.outputs)) return;
+      if (!nodeHasTransportAudition(nodeId)) return;
       // Do not set activeEdgeIds here — wait for real `play` (autoplay can fail).
       auditionTargetRef.current = nodeId;
       setAuditionNonce((nonce) => nonce + 1);
     },
-    [lastJob?.outputs, workflow, setNodes],
+    [nodeHasTransportAudition, workflow, setNodes],
   );
 
   const playSelectedNode = useCallback(() => {
     if (running || !workflow || !selectedNodeId) return;
-    if (!resolveNodeListenId(workflow, selectedNodeId, lastJob?.outputs)) {
+    if (!nodeHasTransportAudition(selectedNodeId)) {
       setStatus("Render this node first");
       return;
     }
     auditionTargetRef.current = selectedNodeId;
     setAuditionNonce((nonce) => nonce + 1);
-  }, [running, workflow, selectedNodeId, lastJob?.outputs]);
+  }, [running, workflow, selectedNodeId, nodeHasTransportAudition]);
 
   const augmentMinimalPatchForNode = useCallback(
     (patch: MinimalPatch, nodeId: string, schema: NodeSchema | undefined) => {
@@ -1626,7 +1795,8 @@ export default function App() {
         setNodeFinderOpen(true);
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "c") {
+      // Compliance: ⌘E / Ctrl+E (avoid ⌘C=copy, ⌘L=browser URL bar; no Shift).
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "e") {
         if (editing) return;
         event.preventDefault();
         setComplianceOpen(true);
@@ -1691,7 +1861,8 @@ export default function App() {
         setStatus("Auto-arranged nodes (⌘⇧A)");
         return;
       }
-      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "c") {
+      // Node copy: ⌘C / Ctrl+C (text fields already returned above via `editing`).
+      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "c") {
         if (!workflow || selectedNodeIds.length === 0) return;
         event.preventDefault();
         clipboardRef.current = extractSelection(workflow, selectedNodeIds);
@@ -2058,16 +2229,40 @@ export default function App() {
       : undefined;
   const selectedInspectorOutput = resolveNodeInspectorOutput(selectedOutput, selectedListenOutput);
   const selectedMidiId = previewMidiId(selectedListenOutput) ?? previewMidiId(selectedOutput);
-  const selectedPreviewId = previewCacheId(selectedListenOutput) ?? previewCacheId(selectedOutput);
   const selectedListenId =
     workflow && selectedNodeId
       ? resolveNodeListenId(workflow, selectedNodeId, lastJob?.outputs)
       : null;
-  const selectedNodePreview = selectedListenId ? previewUrl(selectedListenId) : null;
+  // PreviewVideo: Space / transport must match the *displayed clip* length.
+  // Prefer demux WAV from the video file (picture duration). Upstream GenerateAudio
+  // cache can be longer (ACE floors / seconds_total) and must not drive the scrubber.
+  // Never feed raw video/mp4 into ``<audio>``.
+  const selectedPreviewVideoPath =
+    selectedNode?.type === "PreviewVideo"
+      ? resolvePreviewVideoAuditionPath(selectedNode, previewVideoPath(selectedOutput))
+      : null;
+  const selectedPreviewVideoCacheId =
+    selectedNode?.type === "PreviewVideo"
+      ? resolvePreviewVideoAuditionCacheId(
+          selectedNode,
+          previewVideoPath(selectedOutput),
+          selectedListenId,
+        )
+      : null;
+  const selectedNodePreview =
+    selectedNode?.type === "PreviewVideo"
+      ? selectedPreviewVideoPath
+        ? projectAudioPreviewUrl(selectedPreviewVideoPath)
+        : selectedPreviewVideoCacheId
+          ? previewUrl(selectedPreviewVideoCacheId)
+          : null
+      : selectedListenId
+        ? previewUrl(selectedListenId)
+        : null;
   const previewKind =
     selectedMidiId || selectedOutput?.type === "MIDI"
       ? "midi"
-      : selectedPreviewId
+      : selectedNodePreview
         ? "audio"
         : selectedNode?.type === "AudioToMIDI" ||
             selectedNode?.type === "LoadMIDI" ||
@@ -2119,13 +2314,15 @@ export default function App() {
             : selectedNode.type === "SaveMidi"
               ? "Render to write MIDI under workspace/exports"
               : "Render to write audio file"
-      : selectedMidiId || selectedNodePreview
+        : selectedMidiId || selectedNodePreview
         ? ""
-        : selectedOutput?.type === "VIDEO" && selectedOutput.path
-          ? "Render upstream audio — Space / Play drives video + waveform"
-          : previewKind === "midi"
-            ? "Render to preview MIDI"
-            : "Render to preview this node";
+        : selectedNode?.type === "PreviewVideo"
+          ? "Render (or run a batch) to audition the displayed clip"
+          : selectedOutput?.type === "VIDEO" && selectedOutput.path
+            ? "Render upstream audio — Space / Play drives video + waveform"
+            : previewKind === "midi"
+              ? "Render to preview MIDI"
+              : "Render to preview this node";
 
   useEffect(() => {
     document.querySelector<HTMLAudioElement>(".transport__audio")?.pause();
@@ -2159,21 +2356,37 @@ export default function App() {
       setTransportWaveformDuration(0);
       return;
     }
-    const match = selectedNodePreview.match(/\/api\/cache\/([^/?]+)\/preview/);
-    if (!match) {
-      setTransportWaveform([]);
-      setTransportWaveformDuration(0);
+    const cacheMatch = selectedNodePreview.match(/\/api\/cache\/([^/?]+)\/preview/);
+    if (cacheMatch) {
+      fetchWaveform(cacheMatch[1], 512)
+        .then((data) => {
+          setTransportWaveform(data.peaks);
+          setTransportWaveformDuration(data.duration);
+        })
+        .catch(() => {
+          setTransportWaveform([]);
+          setTransportWaveformDuration(0);
+        });
       return;
     }
-    fetchWaveform(match[1], 512)
-      .then((data) => {
-        setTransportWaveform(data.peaks);
-        setTransportWaveformDuration(data.duration);
-      })
-      .catch(() => {
-        setTransportWaveform([]);
-        setTransportWaveformDuration(0);
-      });
+    const projectMatch = selectedNodePreview.match(
+      /\/api\/project\/audio-preview\?[^#]*\bpath=([^&]+)/,
+    );
+    if (projectMatch) {
+      const path = decodeURIComponent(projectMatch[1]);
+      fetchProjectWaveform(path, 512)
+        .then((data) => {
+          setTransportWaveform(data.peaks);
+          setTransportWaveformDuration(data.duration);
+        })
+        .catch(() => {
+          setTransportWaveform([]);
+          setTransportWaveformDuration(0);
+        });
+      return;
+    }
+    setTransportWaveform([]);
+    setTransportWaveformDuration(0);
   }, [selectedNodePreview, previewKind]);
 
   useEffect(() => {
@@ -2222,8 +2435,9 @@ export default function App() {
   }, [selectedNodeId, selectedNodePreview]);
 
   // PreviewVideo picture locks to transport Space / Play / seek (muted; PCM is master).
+  // Only the selected node's video follows — siblings must stay paused.
   useEffect(() => {
-    return attachTransportVideoSync();
+    return attachTransportVideoSync({ selectedNodeId });
   }, [selectedNodeId, selectedNodePreview, lastJob]);
 
   const selectedTemplateId = activeTemplateId;

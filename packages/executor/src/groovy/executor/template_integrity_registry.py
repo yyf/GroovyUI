@@ -14,7 +14,9 @@ from groovy.registry.studio_settings import inference_stub_active
 from groovy.schema.models import Workflow
 
 FixtureKind = Literal["tone", "surround_51", "none"]
-TerminalOutputType = Literal["AUDIO", "MIDI", "TEXT", "AUTHENTICITY", "VIDEO", "STRING", "NONE"]
+TerminalOutputType = Literal[
+    "AUDIO", "MIDI", "TEXT", "AUTHENTICITY", "VIDEO", "STRING", "MULTI", "NONE"
+]
 
 TERMINAL_OUTPUT_BY_NODE: dict[str, TerminalOutputType] = {
     "PreviewAudio": "AUDIO",
@@ -24,7 +26,8 @@ TERMINAL_OUTPUT_BY_NODE: dict[str, TerminalOutputType] = {
     "GenerateMidi": "MIDI",
     "SaveImage": "STRING",
     "SaveMidi": "STRING",
-    "SaveVideo": "STRING",
+    # SaveVideo: STRING path + PING done (BatchPrompt advance).
+    "SaveVideo": "MULTI",
     "SaveGenerateLog": "STRING",
     "WhisperSTT": "TEXT",
     "Benchmark": "TEXT",
@@ -137,7 +140,7 @@ TEMPLATE_OVERRIDES: dict[str, dict[str, Any]] = {
         "fixture": "none",
         "sample_path": "assets/samples/video480p.mov",
         "models": ("diff-foley",),
-        "required_outputs": (("n3", "AUDIO"), ("n6", "VIDEO"), ("n7", "STRING")),
+        "required_outputs": (("n3", "AUDIO"), ("n6", "VIDEO"), ("n7", "MULTI")),
     },
     "text-to-video": {
         "fixture": "none",
@@ -146,7 +149,7 @@ TEMPLATE_OVERRIDES: dict[str, dict[str, Any]] = {
         "models": ("ltx-2.3-q4", "flux-klein-4b"),
         "required_outputs": (
             ("n2", "VIDEO"),
-            ("n3", "STRING"),
+            ("n3", "MULTI"),
             ("n-log", "STRING"),
             ("n-save-img", "STRING"),
             ("n-img-log", "STRING"),

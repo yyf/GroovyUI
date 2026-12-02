@@ -51,14 +51,29 @@ export default function FlowViewportBridge({
     return () => cancelAnimationFrame(frame);
   }, [nodeSyncKey, updateNodeInternals, getNodes]);
 
+  // Fit only when fitViewKey bumps (template load / Fit all / import). Do NOT
+  // depend on nodeSyncKey — PreviewVideo clip scroll updates node.data and would
+  // otherwise re-fit / zoom the canvas out from under the user.
   useEffect(() => {
-    if (!fitViewKey || !nodeSyncKey) return;
-    const frame = requestAnimationFrame(() => {
+    if (!fitViewKey) return;
+    let cancelled = false;
+    let frames = 0;
+    const tryFit = () => {
+      if (cancelled) return;
+      if (getNodes().length === 0 && frames < 8) {
+        frames += 1;
+        requestAnimationFrame(tryFit);
+        return;
+      }
       if (getNodes().length === 0) return;
       void fitView({ ...FIT_ALL_OPTIONS, duration: 0 });
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [fitViewKey, nodeSyncKey, fitView, getNodes]);
+    };
+    const frame = requestAnimationFrame(tryFit);
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
+  }, [fitViewKey, fitView, getNodes]);
 
   useEffect(() => {
     if (!softFitKey) return;

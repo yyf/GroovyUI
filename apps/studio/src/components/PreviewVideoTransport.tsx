@@ -5,11 +5,17 @@ import {
   useState,
   type ChangeEvent,
   type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
 } from "react";
 import { projectMediaUrl } from "../api";
+import type { PreviewVideoClip } from "../workflow";
+import { clampPreviewClipIndex, cyclePreviewClipIndex } from "../workflow";
 
 type Props = {
-  path: string;
+  /** Playlist — one entry for a normal preview, many for batch/review. */
+  clips: PreviewVideoClip[];
+  clipIndex?: number;
+  onClipIndexChange?: (index: number) => void;
   width: number;
   height: number;
   selected?: boolean;
@@ -26,21 +32,31 @@ function formatClock(sec: number): string {
 
 /**
  * On-canvas PreviewVideo picture + mini transport (play / scrub).
+ * When ``clips.length > 1``, a compact cycle strip + wheel gesture steps takes
+ * without leaving the node (batch export review, A/B folders, etc.).
  * Global transport remains master when it is playing (muted sync via transportVideoSync);
  * local controls drive the clip when Space has nothing to audition (e.g. pure T2V).
  */
 export function PreviewVideoTransport({
-  path,
+  clips,
+  clipIndex = 0,
+  onClipIndexChange,
   width,
   height,
   selected,
   onResizePointerDown,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const wheelLockUntil = useRef(0);
   const [playing, setPlaying] = useState(false);
   const [current, setCurrent] = useState(0);
   const [duration, setDuration] = useState(0);
   const scrubbing = useRef(false);
+
+  const multi = clips.length > 1;
+  const index = clampPreviewClipIndex(clipIndex, clips.length);
+  const active = clips[index] ?? clips[0];
+  const path = active?.path ?? "";
 
   useEffect(() => {
     const video = videoRef.current;
@@ -79,6 +95,46 @@ export function PreviewVideoTransport({
     };
   }, [path]);
 
+  const selectClip = useCallback(
+    (nextIndex: number) => {
+      if (!multi || !onClipIndexChange) return;
+      const next = clampPreviewClipIndex(nextIndex, clips.length);
+      if (next === index) return;
+      const video = videoRef.current;
+      if (video) {
+        video.pause();
+        video.muted = true;
+      }
+      setPlaying(false);
+      setCurrent(0);
+      onClipIndexChange(next);
+    },
+    [clips.length, index, multi, onClipIndexChange],
+  );
+
+  const stepClip = useCallback(
+    (delta: number) => {
+      selectClip(cyclePreviewClipIndex(index, clips.length, delta));
+    },
+    [clips.length, index, selectClip],
+  );
+
+  const onWheel = useCallback(
+    (event: ReactWheelEvent<HTMLDivElement>) => {
+      if (!multi) return;
+      // Prefer vertical; trackpads also send deltaX when swiping sideways.
+      const delta = Math.abs(event.deltaY) >= Math.abs(event.deltaX) ? event.deltaY : event.deltaX;
+      if (delta === 0) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const now = performance.now();
+      if (now < wheelLockUntil.current) return;
+      wheelLockUntil.current = now + 120;
+      stepClip(delta > 0 ? 1 : -1);
+    },
+    [multi, stepClip],
+  );
+
   const togglePlay = useCallback(() => {
     const video = videoRef.current;
     if (!video) return;
@@ -90,7 +146,7 @@ export function PreviewVideoTransport({
     }
     if (video.paused || video.ended) {
       // Local HTML5 audio only when Space has no PCM listen target (pure T2V).
-      // A/B PreviewVideo should use transport PCM via resolveNodeListenId.
+      // Saved batch exports are complete A/V — local play is the review path.
       video.muted = false;
       void video.play().catch(() => {});
     } else {
@@ -114,29 +170,69 @@ export function PreviewVideoTransport({
   }, []);
 
   const max = duration > 0 ? duration : 0;
+  const stripLabel = active?.label?.trim() || `Take ${index + 1}`;
 
   return (
     <div
-      className={`groovy-node__video nodrag nopan${selected ? " groovy-node__video--selected" : ""}`}
+      className={`groovy-node__video nodrag nopan nowheel${selected ? " groovy-node__video--selected" : ""}${multi ? " groovy-node__video--multi" : ""}`}
       style={{ width }}
       onPointerDown={(event) => event.stopPropagation()}
+      onWheel={onWheel}
     >
       <div className="groovy-node__video-frame" style={{ width, height }}>
-        <video
-          ref={videoRef}
-          key={path}
-          playsInline
-          preload="auto"
-          src={projectMediaUrl(path)}
-          className="groovy-node__video-player"
-          title="Play here, or Space when transport has audio"
-        />
+        {path ? (
+          <video
+            ref={videoRef}
+            key={path}
+            playsInline
+            preload="auto"
+            src={projectMediaUrl(path)}
+            className="groovy-node__video-player"
+            title={
+              multi
+                ? "Scroll to cycle takes · Play here, or Space when transport has audio"
+                : "Play here, or Space when transport has audio"
+            }
+          />
+        ) : (
+          <div className="groovy-node__video-placeholder">No clip</div>
+        )}
         <span
           className="groovy-node__video-resize"
           title="Drag to scale (aspect locked)"
           onPointerDown={onResizePointerDown}
         />
       </div>
+      {multi ? (
+        <div
+          className="groovy-node__video-clips nodrag nowheel nopan"
+          role="group"
+          aria-label="Preview clips"
+        >
+          <button
+            type="button"
+            className="groovy-node__video-clip-step"
+            aria-label="Previous clip"
+            onClick={() => stepClip(-1)}
+          >
+            ‹
+          </button>
+          <span className="groovy-node__video-clip-meta" title={stripLabel}>
+            <span className="groovy-node__video-clip-index">
+              {index + 1}/{clips.length}
+            </span>
+            <span className="groovy-node__video-clip-label">{stripLabel}</span>
+          </span>
+          <button
+            type="button"
+            className="groovy-node__video-clip-step"
+            aria-label="Next clip"
+            onClick={() => stepClip(1)}
+          >
+            ›
+          </button>
+        </div>
+      ) : null}
       <div className="groovy-node__video-transport" role="group" aria-label="Video transport">
         <button
           type="button"

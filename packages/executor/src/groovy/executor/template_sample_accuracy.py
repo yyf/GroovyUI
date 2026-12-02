@@ -73,6 +73,16 @@ def _iter_audio_caches(output: dict[str, Any]) -> list[tuple[str | None, str]]:
     return []
 
 
+def _multi_has_export_path(output: dict[str, Any]) -> bool:
+    """True for SaveVideo-style MULTI (STRING path + optional PING) — no PCM to audit."""
+    if output.get("type") != "MULTI":
+        return False
+    return any(
+        slot.get("type") == "STRING" and slot.get("path")
+        for slot in (output.get("outputs") or [])
+    )
+
+
 def _node_flags(
     node_type: str,
     node_registry: dict[str, Any],
@@ -202,6 +212,9 @@ def audit_sample_accuracy(
             continue
         expected_refs = _iter_audio_caches(output)
         if not expected_refs:
+            # SaveVideo MULTI carries STRING path + PING, not AUDIO — skip PCM terminal check.
+            if expected_type == "MULTI" and _multi_has_export_path(output):
+                continue
             errors.append(f"{node_id}: required {expected_type} output has no AUDIO cache refs")
             continue
         verified_outputs = {

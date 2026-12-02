@@ -115,15 +115,20 @@ def test_mux_preview_save_video_nodes(tmp_path: Path) -> None:
     assert out.outputs["n2"].get("path")
     assert out.outputs["n2"].get("width") == 160
     assert out.outputs["n2"].get("height") == 120
-    assert out.outputs["n3"]["type"] == "STRING"
-    rel = out.outputs["n3"]["path"]
+    save_out = out.outputs["n3"]
+    assert save_out["type"] == "MULTI"
+    slots = save_out["outputs"]
+    assert slots[0]["type"] == "STRING"
+    assert slots[1]["type"] == "PING"
+    assert slots[1].get("fired") is True
+    rel = slots[0]["path"]
     assert isinstance(rel, str)
     assert not Path(rel).is_absolute()
     assert rel.startswith("exports/")
     saved = tmp_path / rel
     assert saved.is_file()
     assert saved.suffix.lower() == ".mp4"
-    provenance_rel = out.outputs["n3"].get("provenance_path")
+    provenance_rel = slots[0].get("provenance_path")
     assert isinstance(provenance_rel, str)
     assert provenance_rel.endswith(".provenance.json")
     sidecar = tmp_path / provenance_rel
