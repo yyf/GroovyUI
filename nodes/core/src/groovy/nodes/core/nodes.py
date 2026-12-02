@@ -26,6 +26,7 @@ from groovy.executor.content_credentials import (
 )
 from groovy.executor.control import AutomationBuffer
 from groovy.executor.media_io import (
+    demux_audio_or_stereo_silence,
     mux_video_with_audio,
     probe_video_dimensions,
     probe_video_duration_seconds,
@@ -325,15 +326,8 @@ class SplitVideo(GroovyNode):
         silent.path = str(dest.relative_to(self._ctx.cache.project_dir)).replace("\\", "/")
         self._ctx.cache.write_video(silent)
 
-        try:
-            pcm, sample_rate = read_audio_pcm(resolved)
-        except Exception:
-            # Silent / audio-less source (common for AI video exports): emit matching-length
-            # *stereo* zeros so ACE-Step cover / stereo Mux paths don't see mono silence.
-            duration = probe_video_duration_seconds(resolved) or 1.0
-            sample_rate = 48_000
-            frames = max(1, int(round(float(duration) * sample_rate)))
-            pcm = np.zeros((2, frames), dtype=np.float64)
+        # Video-only (-an) → stereo silence; broken ffmpeg / undecodable audio → hard fail.
+        pcm, sample_rate = demux_audio_or_stereo_silence(resolved)
 
         audio = AudioBuffer.from_planar(pcm, sample_rate, source_node_type="SplitVideo")
         self._ctx.cache.write_audio(audio, pcm)

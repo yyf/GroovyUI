@@ -995,29 +995,24 @@ def _project_media_pcm(path: str):
 
     Video-only / silent containers fall back to stereo digital silence matching
     the picture duration so transport shows a flat line instead of an empty lane.
+    Broken ffmpeg or an undecodable audio stream fails with HTTP 400 (no fake silence).
     """
     import numpy as np
 
-    from groovy.executor.media_io import probe_video_duration_seconds, read_audio_pcm
+    from groovy.executor.media_io import demux_audio_or_stereo_silence
 
     resolved, canonical_path = _resolve_project_media_file(path)
     try:
-        pcm, sample_rate = read_audio_pcm(resolved)
-    except Exception:
-        duration = probe_video_duration_seconds(resolved)
-        if duration is None or duration <= 0:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"UNSUPPORTED_FORMAT: {canonical_path} — no audio track and "
-                    "could not probe video duration for silence placeholder. "
-                    "Supported: WAV/FLAC/AIFF; MP4/M4A/AAC/MP3/OGG via ffmpeg."
-                ),
-            ) from None
-        sample_rate = 48_000
-        frames = max(1, int(round(float(duration) * sample_rate)))
-        pcm = np.zeros((2, frames), dtype=np.float64)
-        return pcm, sample_rate, canonical_path
+        pcm, sample_rate = demux_audio_or_stereo_silence(resolved)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"UNSUPPORTED_FORMAT: {canonical_path} — {exc}. "
+                "Supported: WAV/FLAC/AIFF; MP4/M4A/AAC/MP3/OGG via ffmpeg. "
+                "Video-only files need a working ffprobe to emit silence placeholders."
+            ),
+        ) from exc
     pcm = np.asarray(pcm, dtype=np.float64)
     if pcm.ndim == 1:
         pcm = pcm.reshape(1, -1)
