@@ -1134,11 +1134,14 @@ export default function App() {
         const missing = await findMissingWorkflowModels(workflow);
         if (missing.length > 0) {
           const label = missing.map((entry) => entry.name || entry.modelId).join(", ");
-          const needsRuntime = missing.some((entry) => entry.reason === "inference_not_ready");
+          const needsFamilyRuntime = missing.some((entry) => entry.reason === "runtime_missing");
+          const needsInferenceSetup = missing.some((entry) => entry.reason === "inference_not_ready");
           setStatus(
-            needsRuntime
-              ? `Inference setup required: ${label} — reinstall from Model Browser (Cmd+K)`
-              : `Install required: ${label} — use Model Browser (Cmd+K)`,
+            needsFamilyRuntime
+              ? `Install AI runtime for ${label} — Model Browser (Cmd+K)`
+              : needsInferenceSetup
+                ? `Inference setup required: ${label} — Model Browser (Cmd+K)`
+                : `Install required: ${label} — use Model Browser (Cmd+K)`,
           );
           openModelBrowser({
             mode: "search",

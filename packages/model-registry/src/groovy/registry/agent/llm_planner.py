@@ -935,11 +935,20 @@ def plan_models_for_task_llm(
                 "role": role,
             }
         )
+        from groovy.registry.runtimes import install_action_vocab
+
+        action_type, title = install_action_vocab(
+            resolved,
+            name=card.get("name"),
+            manifest_runtime_id=(card.get("install") or {}).get("runtime_id")
+            if isinstance(card.get("install"), dict)
+            else card.get("runtime_id"),
+        )
         actions.append(
             {
-                "type": "install_model",
+                "type": action_type,
                 "id": f"install:{resolved}",
-                "title": f"Install {card.get('name') or resolved}",
+                "title": title,
                 "summary": card.get("name") or resolved,
                 "rationale": rationale
                 or f"Claude suggested “{public_name}”; remapped to local `{resolved}`.",
@@ -1008,7 +1017,9 @@ def plan_models_for_task_llm(
         "commercial_ok": commercial_ok,
         "node_type": node_type,
         "actions": actions,
-        "recommend_count": len([a for a in actions if a["type"] == "install_model"]),
+        "recommend_count": len(
+            [a for a in actions if a["type"] in ("install_model", "install_runtime")]
+        ),
         "public_pick_count": len(public_picks),
         "notes": " ".join(part for part in note_parts if part),
         "mode": "plan",

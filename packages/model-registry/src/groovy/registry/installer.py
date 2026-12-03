@@ -159,6 +159,29 @@ def _install_python_deps(
     deps = manifest.install.python_deps
     if not deps:
         return
+
+    from groovy.registry.runtimes import RUNTIME_PY311_DFN, runtime_id_for_manifest
+
+    runtime_id = runtime_id_for_manifest(manifest)
+    # DeepFilterNet family: provision uv 3.11 sidecar — never pip into studio .venv.
+    if runtime_id == RUNTIME_PY311_DFN:
+        if cancel_check and cancel_check():
+            raise DownloadCancelled("Install cancelled before runtime provision")
+        store.mark_progress(model_id, "downloading", 0.2)
+
+        def _progress(phase: str, frac: float) -> None:
+            store.mark_progress(model_id, phase, max(0.2, min(0.85, float(frac))))
+
+        from groovy.registry.runtime_provision import provision_runtime
+
+        provision_runtime(
+            RUNTIME_PY311_DFN,
+            project_dir=project_dir,
+            deps=list(deps),
+            progress=_progress,
+        )
+        return
+
     total = len(deps)
     for index, dep in enumerate(deps):
         if cancel_check and cancel_check():
@@ -218,6 +241,20 @@ def _verify_runtime(manifest: ModelManifest, *, project_dir: Path | None = None)
         return
     if manifest.install.dev_stub:
         return
+
+    from groovy.registry.runtimes import RUNTIME_PY311_DFN, runtime_id_for_manifest
+
+    if runtime_id_for_manifest(manifest) == RUNTIME_PY311_DFN:
+        from groovy.registry.runtime_provision import dfn_runtime_ready
+
+        root = project_dir or Path.cwd()
+        if not dfn_runtime_ready(root):
+            raise RuntimeError(
+                "Install AI runtime for DeepFilterNet "
+                "(Python 3.11 sidecar not ready). Retry from Model Browser (Cmd+K)."
+            )
+        return
+
     try:
         from groovy.nodes.ai.inference_env import model_inference_ready
     except ImportError:
@@ -266,6 +303,21 @@ def _imports_verified_manifest(
 def _verify_imports(manifest: ModelManifest, *, project_dir: Path | None = None) -> None:
     if inference_stub_active(project_dir=project_dir):
         return
+
+    from groovy.registry.runtimes import RUNTIME_PY311_DFN, runtime_id_for_manifest
+
+    if runtime_id_for_manifest(manifest) == RUNTIME_PY311_DFN:
+        from groovy.registry.runtime_provision import dfn_runtime_ready
+
+        root = project_dir or Path.cwd()
+        if not dfn_runtime_ready(root):
+            raise RuntimeError(
+                "Install AI runtime for DeepFilterNet "
+                "(Python 3.11 sidecar not ready). Retry from Model Browser (Cmd+K) — "
+                "studio .venv is not recreated for DeepFilterNet."
+            )
+        return
+
     missing: list[str] = []
     for module in manifest.install.verify_imports:
         try:
@@ -303,9 +355,10 @@ def _run_pip_install(
         raise RuntimeError(
             "deepfilterlib (DeepFilterNet / podcast-denoise) has no wheel for "
             f"Python {py_major}.{py_minor}. "
-            "Use Python 3.11: rm -rf .venv && ./scripts/install.sh. "
-            "Source builds need Rust/cargo and are not supported for cold installs."
+            "Install AI runtime for DeepFilterNet from Model Browser "
+            "(provisions a Python 3.11 sidecar — do not recreate studio .venv)."
         )
+
     # Deezer Spleeter pins TensorFlow==2.12.1 and declares Python <3.12. On 3.12+
     # (GroovyUI default on modern Macs) the resolver only sees ancient TF builds.
     if package_name in {"spleeter", "tensorflow"} and (
@@ -353,10 +406,11 @@ def _run_pip_install(
                 raise RuntimeError(
                     f"Failed to install {requirement}: no usable binary wheel "
                     f"(Python {py_major}.{py_minor}). "
-                    "Podcast denoise needs Python 3.11 for deepfilterlib wheels. "
-                    "Recreate: rm -rf .venv && ./scripts/install.sh. "
+                    "Install AI runtime for DeepFilterNet from Model Browser "
+                    "(Python 3.11 sidecar; studio .venv is not recreated). "
                     f"Detail: {detail[:300]}"
                 )
+
             raise RuntimeError(f"Failed to install {requirement}: {detail[:500]}")
     finally:
         if proc.poll() is None:
@@ -401,10 +455,10 @@ def _human_error(error: str) -> str:
     if "cuda" in lowered or "gpu" in lowered:
         return "GPU/CUDA requirement not met for this model."
     if "failed to install" in lowered or "pip install" in lowered:
-        if "deepfilterlib" in lowered or "python 3.11" in lowered:
+        if "deepfilterlib" in lowered or "python 3.11" in lowered or "deepfilternet" in lowered:
             return (
-                "DeepFilterNet needs Python 3.11 (deepfilterlib has no 3.12+ wheel). "
-                "Recreate the venv with: rm -rf .venv && ./scripts/install.sh"
+                "Install AI runtime for DeepFilterNet "
+                "(Python 3.11 sidecar — studio .venv is not recreated)."
             )
         if "spleeter" in lowered or "tensorflow" in lowered:
             return (

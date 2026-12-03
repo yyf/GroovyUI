@@ -20,12 +20,29 @@ def install_recovery(
     manifest = catalog.get(model_id)
     fixes = _suggested_fixes(base.get("error") or "", manifest)
     explain = _explain_failure(base.get("summary") or "", base.get("error") or "", manifest)
+    action = _recovery_action(manifest, base.get("error") or "")
     return {
         **base,
         "explain": explain,
         "suggested_fixes": fixes,
+        "action": action,
         "agent": "install_recovery_v1",
     }
+
+
+def _recovery_action(manifest: ModelManifest | None, error: str) -> str:
+    """HITL vocabulary: install_runtime vs install_model (agents never author profiles)."""
+    from groovy.registry.runtimes import is_provisionable_sidecar, runtime_id_for_manifest
+
+    if manifest is None:
+        return "install_model"
+    rid = runtime_id_for_manifest(manifest)
+    lowered = error.lower()
+    if is_provisionable_sidecar(rid) or (
+        rid and ("sidecar" in lowered or "install ai runtime" in lowered or "r-py311-dfn" in lowered)
+    ):
+        return "install_runtime"
+    return "install_model"
 
 
 def _explain_failure(summary: str, error: str, manifest: ModelManifest | None) -> str:
@@ -69,8 +86,30 @@ def _suggested_fixes(error: str, manifest: ModelManifest | None) -> list[str]:
         )
         if manifest and manifest.id == "spleeter-2stems":
             fixes.append("Open template Demucs vs Open-Unmix for a Mac-real stem A/B.")
-    if "inference runtime not ready" in lowered or "runtime not ready" in lowered or "not importable" in lowered:
-        fixes.append("Reinstall from Model Browser (Cmd+K) to pull Python inference deps.")
+    from groovy.registry.runtimes import (
+        RUNTIME_PY311_DFN,
+        install_runtime_cta,
+        is_provisionable_sidecar,
+        runtime_id_for_manifest,
+    )
+
+    rid = runtime_id_for_manifest(manifest) if manifest else None
+    if is_provisionable_sidecar(rid) or (
+        "install ai runtime" in lowered
+        or "sidecar" in lowered
+        or "deepfilter" in lowered
+        or (rid == RUNTIME_PY311_DFN and ("runtime" in lowered or "not importable" in lowered))
+    ):
+        name = manifest.name if manifest else "DeepFilterNet"
+        fixes.append(
+            install_runtime_cta(name, rid or RUNTIME_PY311_DFN)
+            + " Model Browser Install provisions the sidecar — do not recreate studio .venv."
+        )
+    elif "inference runtime not ready" in lowered or "runtime not ready" in lowered or "not importable" in lowered:
+        fixes.append(
+            "Install model from Model Browser (Cmd+K) to pull Python inference packages "
+            "into the studio environment (not a family sidecar)."
+        )
     if not fixes:
         fixes.append("Retry install from Model Browser or run: groovy-model install <model-id>")
     if manifest and (manifest.similar_models or manifest.task_types):

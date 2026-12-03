@@ -195,7 +195,7 @@ Experimental. APIs and UI will change. Expect rough edges on clean machines and 
 
 ## OS compatibility
 
-Use **Python 3.11**, keep Inference on **Real** for demos, and install models via **Cmd+K** / Model Browser when prompted. Some models need CUDA or other hardware; Mac CPU/MPS may be slow or unsupported depending on the backend.
+Use **Python 3.11 or 3.12** for the studio `.venv`. DeepFilterNet installs into a **Python 3.11 sidecar** via Model Browser (do not recreate `.venv` just for denoise). Keep Inference on **Real** for demos, and install models via **Cmd+K** / Model Browser when prompted. Some models need CUDA or other hardware; Mac CPU/MPS may be slow or unsupported depending on the backend.
 
 **macOS (Apple Silicon) contract for Real / cold-machine work:**
 
@@ -249,7 +249,7 @@ Also:
 - **ffmpeg** on `PATH` for Video mux / PreviewVideo
 - Install template models from Model Browser before the first real **Render**
 - If the platform below (or CUDA where noted) is missing, use Settings → Inference → **Stub** for UI-only demos
-- On failure, check ports `8188` / `5173`, disk space, Python **3.11**, and `HF_TOKEN` in Compliance / Settings for gated weights
+- On failure, check ports `8188` / `5173`, disk space, Python **3.11+**, DeepFilterNet runtime install (sidecar), and `HF_TOKEN` in Compliance / Settings for gated weights
 - Step on Apple Silicon needs `uv` on `PATH`; later runs reuse `.groovy/models/step-audio-editx/`
 
 | Template | Model | Platform | First-run expectation |

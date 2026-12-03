@@ -210,6 +210,13 @@ def build_record(
             model.update(model_metadata)
             model["registry_id"] = str(model_id)
             model["role"] = "base"
+        if "runtime_id" not in model:
+            try:
+                from groovy.registry.runtimes import resolve_runtime_id
+
+                model["runtime_id"] = resolve_runtime_id(str(model_id))
+            except Exception:
+                model["runtime_id"] = "R-studio-default"
         models.append(model)
     lora_id = widgets.get("lora")
     if isinstance(lora_id, str) and lora_id.strip():

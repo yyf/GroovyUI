@@ -92,9 +92,16 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
         },
     },
     "Denoise": {
-        "description": "Remove background noise from speech using a registry denoiser model.",
+        "description": (
+            "Remove background noise from speech using a registry denoiser model. "
+            "DeepFilterNet uses a Python 3.11 AI runtime sidecar — Install AI runtime "
+            "from Model Browser (do not recreate studio .venv)."
+        ),
         "widgets": {
-            "model": "Denoise model from the registry (e.g. DeepFilterNet).",
+            "model": (
+                "Denoise model from the registry (e.g. DeepFilterNet). "
+                "Missing sidecar → Install AI runtime, not reinstall-into-.venv."
+            ),
             "strength": "How aggressively to attenuate noise (0–1).",
         },
     },
