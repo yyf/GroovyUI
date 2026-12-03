@@ -173,6 +173,136 @@ def test_provenance_redacts_prompts_secrets_and_absolute_paths() -> None:
     assert verify_record_integrity(record) is False
 
 
+def test_save_video_writes_saveaudio_class_provenance_sidecar(
+    project_dir: Path,
+) -> None:
+    from groovy.executor.media_io import ffmpeg_available
+
+    if not ffmpeg_available():
+        pytest.skip("ffmpeg not on PATH (SaveVideo provenance)")
+
+    import subprocess
+
+    from groovy.schema.models import Link, NodeInstance, WorkflowMetadata
+
+    samples = project_dir / "assets" / "samples"
+    clip = samples / "clip.mov"
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=black:s=160x120:d=0.4",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=48000:cl=mono:d=0.4",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(clip),
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+    workflow = Workflow(
+        schema_version="1.0.0",
+        groovy_version="0.0.0",
+        id="save-video-provenance",
+        metadata=WorkflowMetadata(title="save-video-provenance"),
+        nodes=[
+            NodeInstance(
+                id="n0",
+                type="LoadAudio",
+                pos={"x": 0, "y": 0},
+                widgets={"path": "assets/samples/dialogue_48k.wav"},
+            ),
+            NodeInstance(
+                id="n1",
+                type="Denoise",
+                pos={"x": 160, "y": 0},
+                widgets={"model": "deepfilternet-v3"},
+            ),
+            NodeInstance(
+                id="n2",
+                type="MuxVideo",
+                pos={"x": 320, "y": 0},
+                widgets={"path": "assets/samples/clip.mov"},
+            ),
+            NodeInstance(
+                id="n3",
+                type="SaveVideo",
+                pos={"x": 480, "y": 0},
+                widgets={"path": "exports", "filename": "rescored.mp4"},
+            ),
+        ],
+        links=[
+            Link(id="l0", **{"from": ["n0", 0], "to": ["n1", 0], "type": "AUDIO"}),
+            Link(id="l1", **{"from": ["n1", 0], "to": ["n2", 0], "type": "AUDIO"}),
+            Link(id="l2", **{"from": ["n2", 0], "to": ["n3", 0], "type": "VIDEO"}),
+        ],
+    )
+
+    executor = Executor(
+        project_dir,
+        model_metadata_resolver=lambda model_id: {
+            "name": "DeepFilterNet v3",
+            "version": "0.5.6",
+            "task_types": ["denoise"],
+            "license": {"spdx": "MIT", "commercial_ok": True},
+            "weights": [{"filename": "model.tar.gz", "sha256": "sha256:abc"}],
+        }
+        if model_id == "deepfilternet-v3"
+        else None,
+    )
+    out = executor.execute(workflow, target_nodes=["n3"])
+    assert out.status == "completed", out.error
+
+    save_out = out.outputs["n3"]
+    assert save_out["type"] == "MULTI"
+    slots = save_out["outputs"]
+    rel = slots[0]["path"]
+    provenance_rel = slots[0]["provenance_path"]
+    saved = project_dir / rel
+    sidecar = project_dir / provenance_rel
+    assert saved.is_file()
+    assert sidecar.is_file()
+
+    record = json.loads(sidecar.read_text())
+    video_digest = hashlib.sha256(saved.read_bytes()).hexdigest()
+    assert record["artifact"]["filename"] == saved.name
+    assert record["artifact"]["media_type"] == "video/mp4"
+    assert record["artifact"]["file_hash"] == f"sha256:{video_digest}"
+    assert record["artifact"]["source_video_content_hash"].startswith("sha256:")
+    assert len(record["lineage"]["nodes"]) >= 3
+    assert record["lineage"]["edges"]
+    assert "AI" in record["disclosure"]["summary"]
+    assert record["disclosure"]["not_legal_advice"] is True
+    assert record["compliance"]["review_required"] is True
+    assert record["compliance"]["models"][0]["license"]["spdx"] == "MIT"
+    assert record["content_credentials"]["status"] == "off"
+    assert verify_record_integrity(record) is True
+    assert any(
+        m.get("registry_id") == "deepfilternet-v3" for m in record.get("models") or []
+    ) or any(
+        m.get("registry_id") == "deepfilternet-v3"
+        for node in record["lineage"]["nodes"]
+        for m in node.get("models") or []
+    )
+    assert str(project_dir) not in sidecar.read_text()
+
+
 def test_export_lineage_preserves_branching_dag(tmp_path: Path) -> None:
     cache = CacheStore(tmp_path)
     for cache_id in ("left", "right"):

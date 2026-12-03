@@ -134,6 +134,16 @@ def test_mux_preview_save_video_nodes(tmp_path: Path) -> None:
     sidecar = tmp_path / provenance_rel
     assert sidecar.is_file()
     assert sidecar.name == f"{saved.stem}.provenance.json"
+    import json
+
+    record = json.loads(sidecar.read_text())
+    assert len(record["lineage"]["nodes"]) >= 2
+    assert record["lineage"]["edges"]
+    assert record["disclosure"]["not_legal_advice"] is True
+    assert "AI" in record["disclosure"]["summary"]
+    assert record["compliance"]["review_required"] is True
+    assert record["artifact"]["file_hash"].startswith("sha256:")
+    assert record["content_credentials"]["status"] == "off"
     # Mux must carry a playable audio stream for PreviewVideo / exports.
     probe = subprocess.run(
         [

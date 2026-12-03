@@ -213,6 +213,83 @@ class CacheStore:
         temporary.replace(sidecar)
         return sidecar
 
+    def export_video_provenance_sidecar(
+        self,
+        cache_id: str,
+        output_path: Path,
+        *,
+        video_meta: dict[str, Any] | None = None,
+        content_credentials: dict[str, Any] | None = None,
+    ) -> Path:
+        """SaveAudio-class export sidecar for VIDEO (lineage / disclosure / licenses)."""
+        record = self.read_provenance(cache_id)
+        if not record:
+            raise FileNotFoundError(f"No provenance for cache entry: {cache_id}")
+        from groovy.executor.provenance import (
+            apply_record_integrity,
+            build_lineage_graph,
+            disclosure_summary,
+        )
+
+        digest = hashlib.sha256()
+        with output_path.open("rb") as video_file:
+            for chunk in iter(lambda: video_file.read(1024 * 1024), b""):
+                digest.update(chunk)
+        extension = output_path.suffix.lower()
+        media_types = {
+            ".mp4": "video/mp4",
+            ".mov": "video/quicktime",
+            ".webm": "video/webm",
+            ".mkv": "video/x-matroska",
+        }
+        meta = dict(video_meta or {})
+        exported_record = dict(record)
+        exported_record["artifact"] = {
+            "filename": output_path.name,
+            "media_type": media_types.get(extension, "application/octet-stream"),
+            "format": extension.lstrip(".").upper() or "MP4",
+            "path": meta.get("path"),
+            "source_video_path": meta.get("source_video_path"),
+            "width": meta.get("width"),
+            "height": meta.get("height"),
+            "file_size_bytes": output_path.stat().st_size,
+            "file_hash": f"sha256:{digest.hexdigest()}",
+            "source_video_content_hash": record.get("content_hash"),
+        }
+        lineage = build_lineage_graph(self, cache_id)
+        exported_record["lineage"] = lineage
+        exported_record["disclosure"] = {
+            "summary": disclosure_summary(lineage["nodes"]),
+            "not_legal_advice": True,
+        }
+        license_rows: dict[str, dict[str, Any]] = {}
+        for lineage_node in lineage["nodes"]:
+            for model in lineage_node.get("models") or []:
+                model_id = str(model.get("registry_id") or "")
+                if model_id and model.get("license"):
+                    license_rows[model_id] = {
+                        "registry_id": model_id,
+                        "name": model.get("name"),
+                        "license": model["license"],
+                    }
+        exported_record["compliance"] = {
+            "models": list(license_rows.values()),
+            "review_required": True,
+            "disclaimer": "Verify model and source-asset licenses before distribution.",
+        }
+        # Video export path does not claim C2PA / Content Credentials by default.
+        exported_record["content_credentials"] = content_credentials or {
+            "status": "off",
+            "mode": "off",
+            "verified": False,
+        }
+        exported_record = apply_record_integrity(exported_record)
+        sidecar = output_path.with_name(f"{output_path.stem}.provenance.json")
+        temporary = sidecar.with_suffix(f"{sidecar.suffix}.tmp")
+        temporary.write_text(json.dumps(exported_record, indent=2))
+        temporary.replace(sidecar)
+        return sidecar
+
     def write_midi(self, midi: MidiBuffer, midi_bytes: bytes | None = None) -> MidiBuffer:
         mid_path = self._cache_file(midi.id, ".mid")
         if midi_bytes is not None:

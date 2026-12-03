@@ -1212,48 +1212,31 @@ class SaveVideo(GroovyNode):
         out_path = self._ctx.cache.resolve_project_path(relative)
         out_path.parent.mkdir(parents=True, exist_ok=True)
         sidecar_path = out_path.with_name(f"{out_path.stem}.provenance.json")
+        # Mirror SaveAudio: copy the artifact, then fail closed if lineage/disclosure
+        # rollup cannot be written (no thin human_edited-only sidecar).
         try:
             shutil.copy2(src, out_path)
-            digest = hashlib.sha256()
-            with out_path.open("rb") as handle:
-                for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-                    digest.update(chunk)
-            parent = self._ctx.cache.read_provenance(video_in.id)
-            record: dict = {
-                "schema_version": "1.1.0",
-                "video_id": video_in.id,
-                "content_hash": f"sha256:{digest.hexdigest()}",
-                "created_at": datetime.now(UTC).isoformat(),
-                "contribution": {
-                    "class": "human_edited",
-                    "disclosure_label": "Contains human-edited / exported video",
-                },
-                "artifact": {
-                    "filename": out_path.name,
-                    "media_type": "video/mp4",
+            provenance = self._ctx.cache.read_provenance(video_in.id)
+            if not provenance:
+                raise FileNotFoundError(
+                    f"No provenance for cache entry: {video_in.id}"
+                )
+            self._ctx.cache.export_video_provenance_sidecar(
+                video_in.id,
+                out_path,
+                video_meta={
                     "path": relative,
                     "source_video_path": video_in.source_video_path,
                     "width": video_in.width,
                     "height": video_in.height,
                 },
-                "node": {"node_type": "SaveVideo"},
-                "models": list((parent or {}).get("models") or []),
-                "parents": (
-                    [
-                        {
-                            "cache_id": video_in.id,
-                            "node_type": video_in.source_node_type,
-                            "content_hash": (parent or {}).get("content_hash"),
-                        }
-                    ]
-                    if parent
-                    else []
-                ),
-            }
-            sidecar_path.write_text(json.dumps(record, indent=2) + "\n")
+            )
         except Exception as exc:
             out_path.unlink(missing_ok=True)
             sidecar_path.unlink(missing_ok=True)
+            sidecar_path.with_suffix(f"{sidecar_path.suffix}.tmp").unlink(
+                missing_ok=True
+            )
             raise RuntimeError(
                 f"SaveVideo could not write video or provenance sidecar for {relative}: {exc}"
             ) from exc
