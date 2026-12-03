@@ -7,9 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-import numpy as np
 import pytest
-import soundfile as sf
 from groovy.executor import Executor
 from groovy.nodes.ai import register_all as register_ai
 from groovy.nodes.ai.inference_env import whisper_available
@@ -26,7 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 from template_fixtures import require_template
 PODCAST = require_template("podcast-denoise")
 DIALOGUE = require_template("transcribe-dialogue")
-DIALOGUE_FIXTURE = ROOT / "assets" / "samples" / "dialogue_48k.wav"
+# Tracked golden — assets/samples/*.wav is gitignored except allowlisted demos.
+DIALOGUE_FIXTURE = ROOT / "tests" / "golden" / "fixtures" / "dialogue_48k.wav"
+PODCAST_SHIPPED = ROOT / "assets" / "samples" / "podcast_denoise_demo.wav"
 
 
 pytestmark = pytest.mark.integration
@@ -39,13 +39,19 @@ def project_dir(tmp_path: Path) -> Path:
     if not shutil.which("uv"):
         pytest.skip("uv is required for Model Browser python_deps install")
 
+    assert DIALOGUE_FIXTURE.is_file(), (
+        "Missing tests/golden/fixtures/dialogue_48k.wav — fail closed "
+        "(Whisper cold gate must not skip)"
+    )
+    assert PODCAST_SHIPPED.is_file(), (
+        "Missing assets/samples/podcast_denoise_demo.wav — cold podcast gate "
+        "must use shipped demo WAV"
+    )
+
     assets = tmp_path / "assets" / "samples"
     assets.mkdir(parents=True)
-    sr = 48_000
-    t = np.linspace(0, 1.0, int(sr), endpoint=False)
-    sf.write(assets / "podcast_denoise_demo.wav", 0.25 * np.sin(2 * np.pi * 440 * t), sr)
-    if DIALOGUE_FIXTURE.is_file():
-        shutil.copy(DIALOGUE_FIXTURE, assets / "dialogue_48k.wav")
+    shutil.copy(PODCAST_SHIPPED, assets / "podcast_denoise_demo.wav")
+    shutil.copy(DIALOGUE_FIXTURE, assets / "dialogue_48k.wav")
     return tmp_path
 
 
@@ -99,14 +105,13 @@ def test_whisper_install_from_model_browser(project_dir: Path) -> None:
 
 
 def test_transcribe_dialogue_cold_machine_gate(project_dir: Path) -> None:
-    if not (project_dir / "assets" / "samples" / "dialogue_48k.wav").is_file():
-        pytest.skip("dialogue_48k.wav fixture missing from assets/samples")
+    dialogue = project_dir / "assets" / "samples" / "dialogue_48k.wav"
+    assert dialogue.is_file(), "dialogue_48k.wav must be staged from golden fixtures"
 
     registry = ModelRegistry(project_dir)
     install = registry.installer.install("whisper-large-v3-turbo")
     assert install.status == "ready", install.error
-    if not whisper_available():
-        pytest.skip("faster_whisper unavailable after install")
+    assert whisper_available(), "faster_whisper unavailable after Model Browser install"
 
     workflow = Workflow.model_validate(json.loads(DIALOGUE.read_text()))
     for node in workflow.nodes:

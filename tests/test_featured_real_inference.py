@@ -33,7 +33,7 @@ register_ai()
 
 ROOT = Path(__file__).resolve().parents[1]
 from template_fixtures import require_template
-DIALOGUE_FIXTURE = ROOT / "assets" / "samples" / "dialogue_48k.wav"
+DIALOGUE_FIXTURE = ROOT / "tests" / "golden" / "fixtures" / "dialogue_48k.wav"
 
 FEATURED = [
     "podcast-denoise",
@@ -87,8 +87,11 @@ def project_dir(tmp_path: Path) -> Path:
     noise = 0.02 * np.random.default_rng(0).standard_normal(t.size)
     sf.write(assets / "podcast_denoise_demo.wav", tone + noise, sr)
     sf.write(assets / "Knockout_41k_mono.wav", tone + noise, sr)
-    if DIALOGUE_FIXTURE.is_file():
-        shutil.copy(DIALOGUE_FIXTURE, assets / "dialogue_48k.wav")
+    assert DIALOGUE_FIXTURE.is_file(), (
+        "Missing tests/golden/fixtures/dialogue_48k.wav — fail closed "
+        "(featured Whisper templates must not fall back silently)"
+    )
+    shutil.copy(DIALOGUE_FIXTURE, assets / "dialogue_48k.wav")
     return tmp_path
 
 
@@ -120,9 +123,9 @@ def test_featured_template_real_inference(project_dir: Path, template_id: str) -
     sample = "assets/samples/podcast_denoise_demo.wav"
     if template_id == "stem-separation":
         sample = "assets/samples/Knockout_41k_mono.wav"
-    if template_id in {"transcribe-dialogue", "transcribe-and-diarize"} and (
-        project_dir / "assets" / "samples" / "dialogue_48k.wav"
-    ).is_file():
+    if template_id in {"transcribe-dialogue", "transcribe-and-diarize"}:
+        dialogue = project_dir / "assets" / "samples" / "dialogue_48k.wav"
+        assert dialogue.is_file(), "dialogue_48k.wav must be staged from golden fixtures"
         sample = "assets/samples/dialogue_48k.wav"
     if template_id in {"text-to-music", "hello-groovy"}:
         sample = None
