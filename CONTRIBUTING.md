@@ -18,6 +18,21 @@ cd apps/studio && npm test && npm run lint
 
 CI runs with `GROOVY_INFERENCE_STUB=1`. For audio-facing changes, smoke **Real** inference locally when you can. Optional: `./scripts/install.sh --inference` for the AI inference extras group.
 
+## Cold-machine gate (Real, Apple Silicon)
+
+PR CI never proves cold Real. On a Mac that matches the [README OS contract](README.md#os-compatibility) (Apple Silicon; **min Sequoia 15**, **primary Tahoe 26**):
+
+```bash
+# Requires: uv + ffmpeg on PATH; Inference left on Real (not Stub)
+GROOVY_INFERENCE_STUB=0 uv run pytest tests/test_cold_machine_hero.py -q -m integration
+```
+
+Expect **0 failed and 0 skipped**. Then smoke one featured template in the studio: **Render** → play the **cached** preview (patch-bay audition, not live inference).
+
+Optional for maintainer weekly notes: Settings → **Copy clean-machine report** (privacy-safe snapshot) and paste into your lab log.
+
+Intel Macs are unsupported for **Real MLX**; Linux/Windows Real remains lab/ticket-driven.
+
 ## Dev session
 
 ```bash
