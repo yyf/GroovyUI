@@ -604,10 +604,15 @@ class Executor:
                         f"SaveVideo wrote video but provenance sidecar is missing: "
                         f"{provenance_path}"
                     )
+                sidecar = json.loads(resolved.read_text())
                 meta = {
                     "type": "STRING",
                     "path": item,
                     "provenance_path": str(provenance_path).replace("\\", "/"),
+                    "content_credentials": sidecar.get(
+                        "content_credentials",
+                        {"status": "off", "mode": "off", "verified": False},
+                    ),
                 }
             elif node.type == "SaveImage" or node.type == "SaveMidi":
                 output_path = Path(item)
