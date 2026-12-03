@@ -35,7 +35,7 @@ from template_fixtures import require_template
 PODCAST = require_template("podcast-denoise")
 STEMS = require_template("stem-separation")
 DIALOGUE = require_template("transcribe-dialogue")
-DIALOGUE_FIXTURE = ROOT / "assets" / "samples" / "dialogue_48k.wav"
+DIALOGUE_FIXTURE = ROOT / "tests" / "golden" / "fixtures" / "dialogue_48k.wav"
 
 # EXECUTOR_SPEC: Demucs verify SNR ≥ 40 dB. Short synthetic tones are looser.
 DEMUCS_RECONSTRUCTION_SNR_DB = 20.0
@@ -74,8 +74,11 @@ def project_dir(tmp_path: Path) -> Path:
     noise = 0.02 * np.random.default_rng(0).standard_normal(t.size)
     sf.write(assets / "podcast_denoise_demo.wav", tone + noise, sr)
     sf.write(assets / "Knockout_41k_mono.wav", tone + noise, sr)
-    if DIALOGUE_FIXTURE.is_file():
-        shutil.copy(DIALOGUE_FIXTURE, assets / "dialogue_48k.wav")
+    assert DIALOGUE_FIXTURE.is_file(), (
+        "Missing tests/golden/fixtures/dialogue_48k.wav — fail closed "
+        "(Whisper hero gate must not skip)"
+    )
+    shutil.copy(DIALOGUE_FIXTURE, assets / "dialogue_48k.wav")
     return tmp_path
 
 
@@ -216,12 +219,11 @@ def test_stem_split_vocals_real_inference_tolerance(project_dir: Path) -> None:
 
 
 def test_transcribe_dialogue_real_inference_tolerance(project_dir: Path) -> None:
-    if not (project_dir / "assets" / "samples" / "dialogue_48k.wav").is_file():
-        pytest.skip("dialogue_48k.wav fixture missing from assets/samples")
+    dialogue = project_dir / "assets" / "samples" / "dialogue_48k.wav"
+    assert dialogue.is_file(), "dialogue_48k.wav must be staged from golden fixtures"
 
     _ensure_model(project_dir, "whisper-large-v3-turbo")
-    if not whisper_available():
-        pytest.skip("faster_whisper unavailable after install")
+    assert whisper_available(), "faster_whisper unavailable after Model Browser install"
 
     workflow = _load_template(DIALOGUE, sample="assets/samples/dialogue_48k.wav")
     executor = Executor(project_dir)
