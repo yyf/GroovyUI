@@ -197,15 +197,22 @@ Experimental. APIs and UI will change. Expect rough edges on clean machines and 
 
 Use **Python 3.11**, keep Inference on **Real** for demos, and install models via **Cmd+K** / Model Browser when prompted. Some models need CUDA or other hardware; Mac CPU/MPS may be slow or unsupported depending on the backend.
 
+**macOS (Apple Silicon) contract for Real / cold-machine work:**
+
 ```text
 +--------------------------------+----------------------------------+
 | OS                             | Status                           |
 +--------------------------------+----------------------------------+
-| macOS 26.3 (Apple Silicon)     | Tested. Runs on this machine.    |
+| macOS 15 Sequoia (arm64)       | Minimum supported                |
+| macOS 26 Tahoe (arm64)         | Primary tested                   |
+| macOS Intel                    | Unsupported for Real MLX         |
+|                                | (lab / ticket only)              |
 | Linux                          | Open                             |
 | Windows                        | Open                             |
 +--------------------------------+----------------------------------+
 ```
+
+Contributors: see [CONTRIBUTING.md](CONTRIBUTING.md#cold-machine-gate-real-apple-silicon) for the Real cold-machine pytest gate. PR CI stays Linux + inference stub.
 
 ## Quick start
 
