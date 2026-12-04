@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
+import traceback
 from pathlib import Path
+from typing import Any
 
 from groovy.executor.cache import CacheStore
 from groovy.nodes.ai.inference import (
@@ -64,10 +67,7 @@ HANDLERS = {
 }
 
 
-def main() -> None:
-    import os
-
-    payload = json.loads(sys.stdin.read())
+def _handle_one(payload: dict[str, Any]) -> list[dict[str, Any]]:
     node_type = payload["node_type"]
     project_dir = Path(payload["project_dir"])
     os.environ.setdefault("GROOVY_PROJECT_DIR", str(project_dir.resolve()))
@@ -82,7 +82,49 @@ def main() -> None:
     if model_id:
         require_model(project_dir, str(model_id))
 
-    outputs = handler(cache, kwargs)
+    return handler(cache, kwargs)
+
+
+def _warm_loop() -> None:
+    """NDJSON request/response loop — keeps ACE pipeline cache warm across takes."""
+    for raw in sys.stdin:
+        line = raw.strip()
+        if not line:
+            continue
+        request_id = None
+        try:
+            payload = json.loads(line)
+            if not isinstance(payload, dict):
+                raise RuntimeError("Warm worker payload must be a JSON object")
+            request_id = payload.get("request_id")
+            if payload.get("cmd") == "shutdown":
+                reply = {"ok": True, "shutdown": True, "request_id": request_id}
+                sys.stdout.write(json.dumps(reply) + "\n")
+                sys.stdout.flush()
+                return
+            outputs = _handle_one(payload)
+            reply = {"ok": True, "outputs": outputs, "request_id": request_id}
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+        except Exception as exc:  # noqa: BLE001 — per-request isolation in warm loop
+            traceback.print_exc(file=sys.stderr)
+            reply = {
+                "ok": False,
+                "error": str(exc) or type(exc).__name__,
+                "request_id": request_id,
+            }
+            sys.stdout.write(json.dumps(reply) + "\n")
+            sys.stdout.flush()
+
+
+def main() -> None:
+    mode = os.environ.get("GROOVY_AI_WORKER_MODE", "").strip().lower()
+    if mode == "warm":
+        _warm_loop()
+        return
+
+    payload = json.loads(sys.stdin.read())
+    outputs = _handle_one(payload)
     sys.stdout.write(json.dumps({"outputs": outputs}))
 
 

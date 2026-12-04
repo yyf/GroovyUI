@@ -839,6 +839,16 @@ export function findPromptBatchDriver(workflow: Workflow): string | null {
   return null;
 }
 
+/** Stamp SaveVideo / SaveGenerateLog base names with `-pNN` for BatchPrompt passes. */
+export function batchTakeFilename(base: string, index: number, fallbackExt: string): string {
+  const raw = base.trim() || `output${fallbackExt}`;
+  const dot = raw.lastIndexOf(".");
+  const stemRaw = dot >= 0 ? raw.slice(0, dot) : raw;
+  const suffix = dot >= 0 ? raw.slice(dot) : fallbackExt;
+  const stem = stemRaw.includes("-p") ? stemRaw.split("-p")[0]! : stemRaw;
+  return `${stem}-p${String(index).padStart(2, "0")}${suffix}`;
+}
+
 export function patchBatchPromptPass(
   workflow: Workflow,
   batchNodeId: string,
@@ -859,16 +869,29 @@ export function patchBatchPromptPass(
         };
       }
       if (saveNodeId && node.id === saveNodeId && node.type === "SaveVideo") {
-        const base = String(node.widgets.filename ?? "output.mp4");
-        const dot = base.lastIndexOf(".");
-        const stemRaw = dot >= 0 ? base.slice(0, dot) : base;
-        const suffix = dot >= 0 ? base.slice(dot) : ".mp4";
-        const stem = stemRaw.includes("-p") ? stemRaw.split("-p")[0]! : stemRaw;
         return {
           ...node,
           widgets: {
             ...node.widgets,
-            filename: `${stem}-p${String(index).padStart(2, "0")}${suffix}`,
+            filename: batchTakeFilename(
+              String(node.widgets.filename ?? "output.mp4"),
+              index,
+              ".mp4",
+            ),
+          },
+        };
+      }
+      // Same -pNN stamp as SaveVideo so exports/<stem>-p00-*.mp4 ↔ *-p00-*.json.
+      if (node.type === "SaveGenerateLog") {
+        return {
+          ...node,
+          widgets: {
+            ...node.widgets,
+            filename: batchTakeFilename(
+              String(node.widgets.filename ?? "generate-log.json"),
+              index,
+              ".json",
+            ),
           },
         };
       }

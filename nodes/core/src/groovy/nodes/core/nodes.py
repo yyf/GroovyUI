@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import soundfile as sf
@@ -1314,14 +1316,26 @@ class SaveGenerateLog(GroovyNode):
         relative = self._resolve_output_relative(folder, name)
         if not Path(relative).suffix:
             relative = f"{relative}.json"
+        # Capture BatchPrompt take id from widget name before UTC stamp
+        # (e.g. rescore-cyberpunk-log-p03.json → p03).
+        batch_match = re.search(r"-p(\d+)\b", Path(name).stem, flags=re.IGNORECASE)
         relative = self._timestamped_relative(relative).replace("\\", "/")
         out_path = self._ctx.cache.resolve_project_path(relative)
         out_path.parent.mkdir(parents=True, exist_ok=True)
+        export_meta: dict[str, Any] = {
+            "path": relative,
+            "node_type": "SaveGenerateLog",
+            "filename_widget": name,
+        }
+        if batch_match:
+            take = f"p{int(batch_match.group(1)):02d}"
+            export_meta["batch_prompt_index"] = int(batch_match.group(1))
+            export_meta["batch_take_id"] = take
         payload = {
             **log_in.record,
             "exported_at": datetime.now(UTC).isoformat(),
             "generate_log_id": log_in.id,
-            "export": {"path": relative, "node_type": "SaveGenerateLog"},
+            "export": export_meta,
         }
         out_path.write_text(json.dumps(payload, indent=2) + "\n")
         return (relative,)

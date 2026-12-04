@@ -49,6 +49,22 @@ def run_ai_worker(
     except Exception:
         pass
 
+    # B-MLOPS-002: reuse ACE worker across BatchPrompt /api/execute passes.
+    from groovy.executor.warm_worker import run_warm_ace_worker, should_use_warm_ace
+
+    if should_use_warm_ace(node_type, kwargs):
+        return run_warm_ace_worker(
+            node_type,
+            kwargs,
+            project_dir,
+            serialize_kwargs=_serialize_kwargs,
+            cancel_check=cancel_check,
+            timeout=timeout,
+            parse_stdout_line=_parse_worker_stdout_line,
+            clean_error=_clean_worker_error,
+            resolve_timeout=_resolve_worker_timeout,
+        )
+
     worker_cmd = shutil.which("groovy-ai-worker")
     if worker_cmd:
         cmd = [worker_cmd]
@@ -121,6 +137,20 @@ def _parse_worker_stdout(stdout: str) -> dict[str, Any]:
         except json.JSONDecodeError:
             continue
     raise RuntimeError("AI worker returned invalid JSON")
+
+
+def _parse_worker_stdout_line(line: str) -> dict[str, Any]:
+    """Parse one NDJSON response line from a warm AI worker."""
+    text = (line or "").strip()
+    if not text:
+        raise RuntimeError("Warm AI worker returned empty line")
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f"Warm AI worker returned invalid JSON: {text[:200]}") from exc
+    if not isinstance(data, dict):
+        raise RuntimeError("Warm AI worker JSON must be an object")
+    return data
 
 
 def _serialize_kwargs(kwargs: dict[str, Any]) -> dict[str, Any]:

@@ -279,6 +279,52 @@ describe("BatchPrompt helpers", () => {
       }),
     ).toBe("exports/a.mp4");
   });
+
+  it("stamps SaveVideo and SaveGenerateLog with matching -pNN take ids", async () => {
+    const { batchTakeFilename, patchBatchPromptPass } = await import("./workflow");
+    expect(batchTakeFilename("rescore-cyberpunk.mp4", 3, ".mp4")).toBe("rescore-cyberpunk-p03.mp4");
+    expect(batchTakeFilename("rescore-cyberpunk-log-p01.json", 2, ".json")).toBe(
+      "rescore-cyberpunk-log-p02.json",
+    );
+    const workflow = {
+      schema_version: "1.0.0",
+      groovy_version: "0.1.0",
+      id: "w",
+      metadata: { title: "t" },
+      groups: [],
+      nodes: [
+        {
+          id: "bp",
+          type: "BatchPrompt",
+          pos: { x: 0, y: 0 },
+          widgets: { prompts: "a\n---\nb", index: 0, led: "ready" },
+        },
+        {
+          id: "sv",
+          type: "SaveVideo",
+          pos: { x: 200, y: 0 },
+          widgets: { path: "exports", filename: "rescore-cyberpunk.mp4" },
+        },
+        {
+          id: "lg",
+          type: "SaveGenerateLog",
+          pos: { x: 200, y: 100 },
+          widgets: { path: "exports", filename: "rescore-cyberpunk-log.json" },
+        },
+      ],
+      links: [],
+    };
+    const patched = patchBatchPromptPass(workflow as never, "bp", {
+      index: 0,
+      led: "processing",
+      saveNodeId: "sv",
+    });
+    const byId = Object.fromEntries(patched.nodes.map((n) => [n.id, n]));
+    expect(byId.sv.widgets.filename).toBe("rescore-cyberpunk-p00.mp4");
+    expect(byId.lg.widgets.filename).toBe("rescore-cyberpunk-log-p00.json");
+    expect(byId.bp.widgets.index).toBe(0);
+    expect(byId.bp.widgets.led).toBe("processing");
+  });
 });
 
 describe("previewTextSnippet", () => {

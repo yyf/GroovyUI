@@ -1968,6 +1968,13 @@ async def cancel_job(job_id: str) -> dict[str, Any]:
     flag = _job_cancel_flags.get(job_id)
     if flag:
         flag.set()
+    # B-MLOPS-002: drop warm ACE session so cancel does not leave a hot worker.
+    try:
+        from groovy.executor.warm_worker import shutdown_warm_ace_sessions
+
+        shutdown_warm_ace_sessions()
+    except Exception:
+        pass
     job["message"] = "Cancelling…"
     return {"ok": True, "status": "running"}
 

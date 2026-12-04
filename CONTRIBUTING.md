@@ -35,6 +35,8 @@ Multi-model runtime isolation PRs also keep these CI-safe gates green:
 uv run pytest tests/test_runtime_isolation_gates.py tests/test_runtime_isolation.py -q
 ```
 
+Warm ACE across BatchPrompt (Rescore) is on by default for Real `ace-step-*` GenerateAudio. Disable with `GROOVY_WARM_ACE=0`. Stub CI leaves warm off (`GROOVY_INFERENCE_STUB=1`).
+
 Then smoke one featured template in the studio: **Render** → play the **cached** preview (patch-bay audition, not live inference).
 
 Optional for maintainer weekly notes: Settings → **Copy clean-machine report** (privacy-safe snapshot) and paste into your lab log.
