@@ -212,6 +212,8 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
     assert by_id["n10"]["type"] == "ChannelSplit"
     assert by_id["n11"]["type"] == "PreviewAudio"
     assert by_id["n-log"]["type"] == "SaveGenerateLog"
+    assert by_id["n-log"]["widgets"]["filename"] == "rescore-cyberpunk-log.json"
+    assert by_id["n7"]["widgets"]["filename"] == "rescore-cyberpunk.mp4"
     assert by_id["note-monitors"]["type"] == "Note"
     # Production layout: A/B compare on top, main chain mid, batch under GenerateAudio.
     assert by_id["n2"]["pos"]["x"] == by_id["n3"]["pos"]["x"]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 from pathlib import Path
 
@@ -1175,6 +1176,20 @@ def run_generate_audio(cache: CacheStore, kwargs: dict) -> list[dict]:
     out_buffer = AudioBuffer.from_planar(pcm, sample_rate, source_node_type="GenerateAudio")
     cache.write_audio(out_buffer, pcm)
     frames = int(pcm.shape[-1]) if getattr(pcm, "ndim", 0) >= 1 else 0
+    timing_extra: dict = {}
+    if str(model_id).startswith("ace-step"):
+        try:
+            from groovy.nodes.ai.backends.ace_step_runner import _load_pipeline
+
+            info = _load_pipeline.cache_info()
+            timing_extra = {
+                "ace_pipeline_cache_hits": int(info.hits),
+                "ace_pipeline_cache_misses": int(info.misses),
+                "warm_ace_worker": os.environ.get("GROOVY_AI_WORKER_MODE", "").strip().lower()
+                == "warm",
+            }
+        except Exception:
+            timing_extra = {}
     report = GenerateLogReport.create(
         {
             "node_type": "GenerateAudio",
@@ -1183,6 +1198,7 @@ def run_generate_audio(cache: CacheStore, kwargs: dict) -> list[dict]:
             "timing": {
                 "generate_ms": elapsed_ms,
                 "generate_s": round(elapsed_ms / 1000.0, 3),
+                **timing_extra,
             },
             "output": {
                 "media_type": "audio/pcm",
