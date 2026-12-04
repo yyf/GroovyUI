@@ -182,11 +182,11 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
     )
 
     by_id = {n["id"]: n for n in data["nodes"]}
-    assert by_id["n0"]["widgets"]["path"] == "assets/samples/Cyberpunk-station-5s.mp4"
+    assert by_id["n0"]["widgets"]["path"] == "assets/samples/Cyberpunk-station.mp4"
     assert by_id["n3"]["widgets"]["model"] == "ace-step-1.5-sft"
     assert by_id["n3"]["widgets"]["num_inference_steps"] == 72
     assert by_id["n3"]["widgets"]["guidance_scale"] == 9.0
-    assert by_id["n3"]["widgets"]["seconds_total"] == 5.0
+    assert by_id["n3"]["widgets"]["seconds_total"] == 2.0
     assert by_id["n3"]["widgets"]["seed"] == 43
     assert by_id["n2"]["type"] == "BatchPrompt"
     prompts_raw = by_id["n2"]["widgets"]["prompts"]
@@ -299,11 +299,15 @@ def test_rescore_video_template_schema_and_stub_render(tmp_path: Path, monkeypat
 
     samples = tmp_path / "assets" / "samples"
     samples.mkdir(parents=True)
-    src = Path(__file__).resolve().parents[1] / "assets" / "samples" / "Cyberpunk-station-5s.mp4"
+    src = Path(__file__).resolve().parents[1] / "assets" / "samples" / "Cyberpunk-station.mp4"
     if src.is_file():
-        (samples / "Cyberpunk-station-5s.mp4").write_bytes(src.read_bytes())
+        (samples / "Cyberpunk-station.mp4").write_bytes(src.read_bytes())
     else:
-        _write_av_mov(samples / "Cyberpunk-station-5s.mp4", seconds=1.0)
+        alt = Path(__file__).resolve().parents[1] / "assets" / "samples" / "Cyberpunk-station-5s.mp4"
+        if alt.is_file():
+            (samples / "Cyberpunk-station.mp4").write_bytes(alt.read_bytes())
+        else:
+            _write_av_mov(samples / "Cyberpunk-station.mp4", seconds=1.0)
 
     registry = ModelRegistry(tmp_path)
     registry.installer.install("ace-step-1.5-sft")

@@ -190,7 +190,23 @@ class Executor:
                         fingerprint = media_path_fingerprint(self.cache, path_val)
                         if fingerprint is not None:
                             widgets_for_sig["_source_media"] = fingerprint
+                # Family runtime_id busts cache when sidecar/env swaps (MLOPS-003).
+                # Fail closed on resolve errors — never silently key as studio-default.
+                model_for_runtime = widgets_for_sig.get("model")
+                if isinstance(model_for_runtime, str) and model_for_runtime.strip():
+                    from groovy.registry.runtimes import resolve_runtime_id
+
+                    declared = None
+                    if self.model_metadata_resolver:
+                        meta = self.model_metadata_resolver(model_for_runtime.strip())
+                        if isinstance(meta, dict):
+                            declared = meta.get("runtime_id")
+                    widgets_for_sig["_runtime_id"] = resolve_runtime_id(
+                        model_for_runtime.strip(),
+                        manifest_runtime_id=str(declared) if declared else None,
+                    )
                 signature = compute_node_signature(node.type, widgets_for_sig, kwargs)
+
                 cacheable = getattr(node_cls, "CACHEABLE", True)
                 cached_state = (
                     None
@@ -363,6 +379,25 @@ class Executor:
             if model_id and self.model_metadata_resolver
             else None
         )
+        if model_id:
+            try:
+                from groovy.registry.runtimes import resolve_runtime_id
+
+                declared = None
+                if isinstance(model_metadata, dict):
+                    declared = model_metadata.get("runtime_id")
+                runtime_id = resolve_runtime_id(
+                    str(model_id),
+                    manifest_runtime_id=str(declared) if declared else None,
+                )
+                if model_metadata is None:
+                    model_metadata = {}
+                else:
+                    model_metadata = dict(model_metadata)
+                model_metadata.setdefault("runtime_id", runtime_id)
+            except Exception:
+                pass
+
         workflow_json = json.dumps(
             workflow.model_dump(mode="json", by_alias=True),
             sort_keys=True,

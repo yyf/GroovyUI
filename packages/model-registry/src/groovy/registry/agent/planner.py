@@ -59,13 +59,22 @@ def plan_agent_request(
     actions: list[dict[str, Any]] = []
     tools_used = ["recommend_models"]
 
+    from groovy.registry.runtimes import install_action_vocab
+
     for index, item in enumerate(recommend.get("results") or []):
         model = item["model"]
+        action_type, title = install_action_vocab(
+            model.get("id"),
+            name=model.get("name"),
+            manifest_runtime_id=(model.get("install") or {}).get("runtime_id")
+            if isinstance(model.get("install"), dict)
+            else model.get("runtime_id"),
+        )
         actions.append(
             {
-                "type": "install_model",
+                "type": action_type,
                 "id": f"install:{model['id']}",
-                "title": f"Install {model['name']}",
+                "title": title,
                 "summary": model.get("name") or model["id"],
                 "rationale": item.get("rationale") or model.get("description") or model["id"],
                 "model_id": model["id"],

@@ -5,7 +5,7 @@ Thanks for helping improve the patch-bay for AI audio. This project is **Apache 
 ## Before you open a PR
 
 ```bash
-./scripts/install.sh   # one-time (Python 3.11 venv + Studio deps)
+./scripts/install.sh   # one-time (Python 3.11/3.12 venv + Studio deps; DFN uses 3.11 sidecar)
 ```
 
 Then run tests from the repo root:
@@ -27,7 +27,15 @@ PR CI never proves cold Real. On a Mac that matches the [README OS contract](REA
 GROOVY_INFERENCE_STUB=0 uv run pytest tests/test_cold_machine_hero.py -q -m integration
 ```
 
-Expect **0 failed and 0 skipped**. Then smoke one featured template in the studio: **Render** → play the **cached** preview (patch-bay audition, not live inference).
+Expect **0 failed and 0 skipped** (includes `test_dfn_whisper_cofile_cold_machine_gate` — DFN sidecar + Whisper on the same project).
+
+Multi-model runtime isolation PRs also keep these CI-safe gates green:
+
+```bash
+uv run pytest tests/test_runtime_isolation_gates.py tests/test_runtime_isolation.py -q
+```
+
+Then smoke one featured template in the studio: **Render** → play the **cached** preview (patch-bay audition, not live inference).
 
 Optional for maintainer weekly notes: Settings → **Copy clean-machine report** (privacy-safe snapshot) and paste into your lab log.
 

@@ -68,10 +68,20 @@ def test_plan_podcast_returns_actions(tmp_path: Path) -> None:
     assert "recommend_models" in result["tools_used"]
     assert "suggest_workflows" not in result["tools_used"]
     types = {action["type"] for action in result["actions"]}
-    assert "install_model" in types
+    # DeepFilterNet uses install_runtime (sidecar); other models use install_model.
+    assert "install_runtime" in types or "install_model" in types
     assert "apply_template" not in types
     assert "propose_workflow" not in types
-    assert all(action["type"] in {"install_model", "drop_node"} for action in result["actions"])
+    assert all(
+        action["type"] in {"install_model", "install_runtime", "drop_node"}
+        for action in result["actions"]
+    )
+    dfn = next(
+        (a for a in result["actions"] if a.get("model_id") == "deepfilternet-v3"),
+        None,
+    )
+    if dfn is not None:
+        assert dfn["type"] == "install_runtime"
     assert "Model Plan" in result["notes"]
 
 

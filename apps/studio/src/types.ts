@@ -236,6 +236,8 @@ export type ModelCard = {
   install_progress?: number;
   install_error?: string | null;
   dev_stub?: boolean;
+  /** Family worker id (R-…); distinct from compute.runtimes device tags. */
+  runtime_id?: string | null;
   inference_ready?: boolean;
   install_complete?: boolean;
   inference_params?: InferenceParamSpec[];
@@ -450,7 +452,12 @@ export type ProvenanceLineageNode = {
   content_hash?: string;
   node?: { node_id?: string; node_type?: string };
   contribution?: { class?: string; disclosure_label?: string };
-  models?: Array<{ registry_id?: string; role?: string; lora_scale?: number }>;
+  models?: Array<{
+    registry_id?: string;
+    role?: string;
+    lora_scale?: number;
+    runtime_id?: string;
+  }>;
   record_hash?: string;
 };
 
@@ -467,7 +474,12 @@ export type ProvenanceEntry = {
     cache_id?: string;
     contribution?: { class?: string; disclosure_label?: string };
     node?: { node_id?: string; node_type?: string };
-    models?: Array<{ registry_id?: string; role?: string; lora_scale?: number }>;
+    models?: Array<{
+      registry_id?: string;
+      role?: string;
+      lora_scale?: number;
+      runtime_id?: string;
+    }>;
   }>;
   /** Full branching DAG when available (from cache provenance records). */
   lineage?: ProvenanceLineage;
@@ -490,6 +502,7 @@ export type ModelRecommendation = {
 export type AgentPlanAction = {
   type:
     | "install_model"
+    | "install_runtime"
     | "drop_node"
     | "apply_template"
     | "propose_workflow"
@@ -561,6 +574,8 @@ export type InstallRecovery = {
   explain?: string;
   similar_models: Array<ModelCard & { similar_rationale?: string }>;
   suggested_fixes: string[];
+  /** HITL vocabulary: install_runtime (sidecar) vs install_model (studio env). */
+  action?: "install_runtime" | "install_model" | string;
 };
 
 export type JobState = {

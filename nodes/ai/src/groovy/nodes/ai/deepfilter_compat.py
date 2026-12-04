@@ -1,10 +1,12 @@
-"""Torchaudio compatibility shims for DeepFilterNet on newer torchaudio releases."""
+"""Torchaudio compatibility shims + DeepFilterNet availability (sidecar-aware)."""
 
 from __future__ import annotations
 
+import os
 import sys
 import types
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass
@@ -18,7 +20,7 @@ def ensure_deepfilter_importable() -> None:
     """Patch torchaudio so DeepFilterNet's ``df.io`` can import on modern wheels.
 
     Recent torchaudio dropped ``AudioMetaData`` / ``torchaudio.backend``; DeepFilterNet
-    still imports them. Call this before ``import df.enhance``.
+    still imports them. Call this before ``import df.enhance`` (in-process or sidecar).
     """
     import torchaudio as ta
 
@@ -43,7 +45,7 @@ def ensure_deepfilter_importable() -> None:
         sys.modules["torchaudio.backend"] = backend
 
 
-def deepfilternet_available() -> bool:
+def deepfilternet_available_inprocess() -> bool:
     try:
         ensure_deepfilter_importable()
         import df.enhance  # noqa: F401
@@ -51,3 +53,23 @@ def deepfilternet_available() -> bool:
         return True
     except ImportError:
         return False
+
+
+def _project_dir() -> Path:
+    override = os.environ.get("GROOVY_PROJECT_DIR", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    return Path.cwd().resolve()
+
+
+def deepfilternet_available() -> bool:
+    """True when Denoise Real path can run (sidecar preferred)."""
+    try:
+        from groovy.registry.runtimes import dfn_sidecar_enabled
+        from groovy.registry.runtime_provision import dfn_runtime_ready
+    except ImportError:
+        return deepfilternet_available_inprocess()
+
+    if dfn_sidecar_enabled():
+        return dfn_runtime_ready(_project_dir())
+    return deepfilternet_available_inprocess()

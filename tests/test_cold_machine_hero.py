@@ -139,3 +139,34 @@ def test_transcribe_dialogue_cold_machine_gate(project_dir: Path) -> None:
     assert saved.name.startswith("dialogue-source-")
     assert saved.exists()
     assert saved.stat().st_size > 1_000
+
+
+def test_dfn_whisper_cofile_cold_machine_gate(project_dir: Path) -> None:
+    """B-QA-004: same project — DFN sidecar + Whisper studio worker both Real-green."""
+    registry = ModelRegistry(project_dir)
+    dfn = registry.installer.install("deepfilternet-v3")
+    assert dfn.status == "ready", dfn.error
+    whisper = registry.installer.install("whisper-large-v3-turbo")
+    assert whisper.status == "ready", whisper.error
+    assert whisper_available(), "faster_whisper unavailable after Model Browser install"
+
+    from groovy.registry.runtime_provision import dfn_runtime_ready
+
+    assert dfn_runtime_ready(project_dir), "DFN sidecar must be ready in the same project as Whisper"
+
+    podcast = Workflow.model_validate(json.loads(PODCAST.read_text()))
+    for node in podcast.nodes:
+        if node.type == "LoadAudio":
+            node.widgets["path"] = "assets/samples/podcast_denoise_demo.wav"
+    executor = Executor(project_dir)
+    denoise = executor.execute(podcast, target_nodes=["n4", "n5"], force_rebuild=True)
+    assert denoise.status == "completed", denoise.error
+
+    dialogue_wf = Workflow.model_validate(json.loads(DIALOGUE.read_text()))
+    for node in dialogue_wf.nodes:
+        if node.type == "LoadAudio":
+            node.widgets["path"] = "assets/samples/dialogue_48k.wav"
+    stt = executor.execute(dialogue_wf, target_nodes=["n2", "n5"], force_rebuild=True)
+    assert stt.status == "completed", stt.error
+    text = (stt.outputs["n2"].get("text") or "").strip()
+    assert text, "Whisper returned empty transcript after DFN sidecar install on same project"

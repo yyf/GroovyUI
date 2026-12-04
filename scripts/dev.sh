@@ -60,9 +60,8 @@ if [[ -n "${PY_VER}" ]]; then
   MAJOR="${PY_VER%%.*}"
   MINOR="${PY_VER#*.}"
   if [[ "${MAJOR}" -gt 3 ]] || { [[ "${MAJOR}" -eq 3 ]] && [[ "${MINOR}" -ge 12 ]]; }; then
-    echo "Warning: .venv is Python ${PY_VER}. Podcast denoise (DeepFilterNet) needs 3.11" >&2
-    echo "  (deepfilterlib has no 3.12+ wheel). Recreate with:" >&2
-    echo "  rm -rf .venv && ./scripts/install.sh" >&2
+    echo "Note: .venv is Python ${PY_VER}. DeepFilterNet uses a Python 3.11 sidecar" >&2
+    echo "  (Install AI runtime for DeepFilterNet from Model Browser — do not recreate .venv)." >&2
   fi
 fi
 if [[ ! -d apps/studio/node_modules ]] && ! command -v pnpm >/dev/null 2>&1; then

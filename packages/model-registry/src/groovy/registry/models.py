@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class LicenseInfo(BaseModel):
@@ -25,6 +25,17 @@ class InstallSpec(BaseModel):
     verify_imports: list[str] = Field(default_factory=list)
     install_script: str | None = None
     dev_stub: bool = False
+    # Family worker id (R-…); distinct from compute.runtimes device tags.
+    runtime_id: str | None = None
+
+    @field_validator("runtime_id")
+    @classmethod
+    def _allowlisted_runtime_id(cls, value: str | None) -> str | None:
+        if value:
+            from groovy.registry.runtimes import assert_allowlisted
+
+            return assert_allowlisted(value)
+        return value
 
 
 class InferenceParam(BaseModel):

@@ -177,6 +177,11 @@ function modelNeedsReinstall(model: ModelCard): boolean {
   return model.install_status === "ready" && !model.dev_stub && model.inference_ready === false;
 }
 
+/** Sidecars provisioned via Model Browser Install (not studio pip). */
+function modelNeedsRuntimeInstall(model: ModelCard): boolean {
+  return modelNeedsReinstall(model) && model.runtime_id === "R-py311-dfn";
+}
+
 function hostFromCapabilities(machine: {
   ram_available_gb: number | null;
   vram_available_gb: number | null;
@@ -678,7 +683,10 @@ export default function ModelBrowser({
   };
 
   const runPlanAction = (action: AgentPlanAction) => {
-    if (action.type === "install_model" && action.model_id) {
+    if (
+      (action.type === "install_model" || action.type === "install_runtime") &&
+      action.model_id
+    ) {
       void handleInstall(action.model_id);
       return;
     }
@@ -698,13 +706,16 @@ export default function ModelBrowser({
       agentPlan?.actions.filter(
         (action) =>
           action.type === "install_model" ||
+          action.type === "install_runtime" ||
           action.type === "drop_node" ||
           action.type === "suggest_public_model",
       ) ?? [],
     [agentPlan],
   );
   const planInstallActions = useMemo(() => {
-    const installs = planModelActions.filter((action) => action.type === "install_model");
+    const installs = planModelActions.filter(
+      (action) => action.type === "install_model" || action.type === "install_runtime",
+    );
     const filtered = installs.filter((action) =>
       matchesComputePreset(action.model?.compute_resolved, computePreset),
     );
@@ -824,6 +835,9 @@ export default function ModelBrowser({
     }
 
     if (needsSetup) {
+      const setupLabel = modelNeedsRuntimeInstall(model)
+        ? "Install AI runtime"
+        : "Reinstall / fix setup";
       return isInstalling ? (
         <button type="button" onClick={() => handleCancelInstall(model.id)}>
           Cancel install
@@ -831,7 +845,7 @@ export default function ModelBrowser({
       ) : (
         <>
           <button type="button" onClick={() => void handleInstall(model.id)}>
-            Reinstall / fix setup
+            {setupLabel}
           </button>
           {removeButton}
         </>
@@ -1137,7 +1151,9 @@ export default function ModelBrowser({
                 </ul>
                 <div className="model-card__actions">
                   <button type="button" onClick={() => void handleInstall(failedModelId)}>
-                    Retry install
+                    {recovery.action === "install_runtime"
+                      ? "Retry Install AI runtime"
+                      : "Retry install"}
                   </button>
                   {recovery.error ? (
                     <button type="button" onClick={() => setShowInstallLogs((value) => !value)}>
@@ -1161,7 +1177,9 @@ export default function ModelBrowser({
                       {recovery.similar_models.map((model) => (
                         <div key={model.id} className="model-browser__similar-item">
                           <button type="button" onClick={() => void handleInstall(model.id)}>
-                            Install {model.name}
+                            {model.runtime_id === "R-py311-dfn"
+                              ? `Install AI runtime · ${model.name}`
+                              : `Install ${model.name}`}
                           </button>
                           {model.similar_rationale ? (
                             <span className="model-browser__hint">{model.similar_rationale}</span>
@@ -1485,7 +1503,11 @@ export default function ModelBrowser({
                           {model.dev_stub && !isDraftModel(model) ? <span className="pill pill--neutral">stub</span> : null}
                           {isDraftModel(model) ? <span className="pill pill--warning">pending review</span> : null}
                           {model.inference_ready === false && model.install_status === "ready" ? (
-                            <span className="pill pill--warning">runtime missing</span>
+                            <span className="pill pill--warning">
+                              {model.runtime_id === "R-py311-dfn"
+                                ? "AI runtime missing"
+                                : "inference not ready"}
+                            </span>
                           ) : null}
                         </div>
                         {compatibleNodes.length > 0 ? (

@@ -27,5 +27,21 @@ def test_install_recovery_inference_runtime_not_ready(tmp_path) -> None:
         registry.catalog, registry.store, registry.installer, "demucs-v4"
     )
     assert result["agent"] == "install_recovery_v1"
+    assert result["action"] == "install_model"
     joined = " ".join(result["suggested_fixes"]).lower()
-    assert "reinstall" in joined or "python" in joined or "deps" in joined
+    assert "install model" in joined or "python" in joined or "deps" in joined
+
+
+def test_install_recovery_dfn_uses_install_runtime(tmp_path) -> None:
+    registry = ModelRegistry(tmp_path)
+    registry.store.mark_failed(
+        "deepfilternet-v3",
+        "Install AI runtime for DeepFilterNet (Python 3.11 sidecar not ready).",
+    )
+    result = install_recovery(
+        registry.catalog, registry.store, registry.installer, "deepfilternet-v3"
+    )
+    assert result["action"] == "install_runtime"
+    joined = " ".join(result["suggested_fixes"]).lower()
+    assert "install ai runtime" in joined
+    assert "recreate studio .venv" in joined or "sidecar" in joined

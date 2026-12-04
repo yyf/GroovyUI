@@ -914,11 +914,16 @@ export async function findMissingWorkflowModels(
           reason: "not_installed",
         });
       } else if (!card.dev_stub && card.inference_ready === false) {
+        const runtimeId =
+          typeof card.runtime_id === "string" ? card.runtime_id : undefined;
+        // Only provisionable sidecars (DFN today) use Install-runtime CTA.
+        // ACE/Step stay inference_not_ready until their provision story matches.
+        const needsFamilyRuntime = runtimeId === "R-py311-dfn";
         missing.push({
           modelId,
           status: card.install_status,
           name: card.name,
-          reason: "inference_not_ready",
+          reason: needsFamilyRuntime ? "runtime_missing" : "inference_not_ready",
         });
       }
     } catch {

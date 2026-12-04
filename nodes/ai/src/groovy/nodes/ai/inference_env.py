@@ -134,6 +134,23 @@ def deepfilternet_available() -> bool:
     return _available()
 
 
+def deepfilternet_available_for_project(project_dir: str | None = None) -> bool:
+    """Project-scoped readiness (install verify / API cards)."""
+    import os
+    from pathlib import Path
+
+    from groovy.nodes.ai.deepfilter_compat import deepfilternet_available_inprocess
+    from groovy.registry.runtime_provision import dfn_runtime_ready
+    from groovy.registry.runtimes import dfn_sidecar_enabled
+
+    if not dfn_sidecar_enabled():
+        return deepfilternet_available_inprocess()
+    root = Path(project_dir).expanduser().resolve() if project_dir else Path(
+        os.environ.get("GROOVY_PROJECT_DIR") or Path.cwd()
+    ).expanduser().resolve()
+    return dfn_runtime_ready(root)
+
+
 def whisper_available() -> bool:
     try:
         import faster_whisper  # noqa: F401
@@ -308,9 +325,16 @@ _MODEL_RUNTIME_CHECKS: dict[str, Callable[[], bool]] = {
 }
 
 
-def model_inference_ready(model_id: str, *, dev_stub: bool = False) -> bool:
+def model_inference_ready(
+    model_id: str,
+    *,
+    dev_stub: bool = False,
+    project_dir: str | None = None,
+) -> bool:
     if dev_stub or inference_stub_enabled():
         return True
+    if model_id == "deepfilternet-v3":
+        return deepfilternet_available_for_project(project_dir)
     checker = _MODEL_RUNTIME_CHECKS.get(model_id)
     if checker is None:
         return True

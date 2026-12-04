@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# One-time install: Python 3.11 venv + workspace sync + Studio UI deps.
+# One-time install: Python venv + workspace sync + Studio UI deps.
+# DeepFilterNet uses a separate Python 3.11 sidecar (Model Browser Install) —
+# studio .venv is not forced onto 3.11 for DFN.
 # Usage (from repo root): ./scripts/install.sh
 # Optional: ./scripts/install.sh --inference   # also pull AI inference extras
 set -euo pipefail
@@ -43,18 +45,18 @@ fi
 if [[ -d .venv ]]; then
   PY_VER="$("$ROOT/.venv/bin/python" -c 'import sys; print(f"{sys.version_info[0]}.{sys.version_info[1]}")' 2>/dev/null || true)"
   if [[ -n "${PY_VER}" ]]; then
-    MAJOR="${PY_VER%%.*}"
-    MINOR="${PY_VER#*.}"
-    if [[ "${MAJOR}" -gt 3 ]] || { [[ "${MAJOR}" -eq 3 ]] && [[ "${MINOR}" -ge 12 ]]; }; then
-      echo "Existing .venv is Python ${PY_VER}; recreating with 3.11 (DeepFilterNet wheels)."
-      rm -rf .venv
-    fi
+    echo "Keeping existing .venv (Python ${PY_VER}). DeepFilterNet installs into a 3.11 sidecar."
   fi
 fi
 
-echo "==> Python 3.11 venv"
+echo "==> Python venv (3.12 preferred; 3.11 OK)"
 if [[ ! -d .venv ]]; then
-  uv venv --python 3.11
+  if uv venv --python 3.12; then
+    :
+  else
+    echo "Python 3.12 unavailable via uv; falling back to 3.11"
+    uv venv --python 3.11
+  fi
 fi
 
 echo "==> Sync workspace packages"
@@ -65,7 +67,7 @@ fi
 uv "${SYNC_ARGS[@]}"
 
 if [[ "${WITH_INFERENCE}" -eq 1 ]]; then
-  # basic-pitch: --no-deps avoids tensorflow pins on Python 3.12+ (we stay on 3.11).
+  # basic-pitch: --no-deps avoids tensorflow pins on Python 3.12+.
   uv pip install "basic-pitch==0.4.0" --no-deps
 fi
 

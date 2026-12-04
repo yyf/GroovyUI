@@ -10,13 +10,18 @@ function modelLabel(model: {
   registry_id?: string;
   role?: string;
   lora_scale?: number;
+  runtime_id?: string;
 }): string {
   const id = model.registry_id ?? "unknown";
   if (model.role === "adapter") {
     const scale = typeof model.lora_scale === "number" ? ` ×${model.lora_scale}` : "";
     return `LoRA: ${id}${scale}`;
   }
-  return `Model: ${id}`;
+  const runtime =
+    typeof model.runtime_id === "string" && model.runtime_id.trim()
+      ? ` · ${model.runtime_id.trim()}`
+      : "";
+  return `Model: ${id}${runtime}`;
 }
 
 export default function ProvenanceVisualizer({ entry }: Props) {

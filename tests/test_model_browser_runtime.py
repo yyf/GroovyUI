@@ -72,11 +72,14 @@ def test_model_install_complete_requires_runtime(monkeypatch: pytest.MonkeyPatch
     assert complete in {True, False}
 
 
-def test_deepfilternet_seed_uses_numpy2_fork() -> None:
+def test_deepfilternet_seed_uses_py311_sidecar() -> None:
+    """DFN pins upstream DeepFilterNet into R-py311-dfn — not studio DeepFilterNet-py312."""
     manifest = ModelCatalog().get("deepfilternet-v3")
     assert manifest is not None
+    assert manifest.install.runtime_id == "R-py311-dfn"
     packages = {dep["package"] for dep in manifest.install.python_deps}
-    assert "DeepFilterNet-py312" in packages
+    assert "DeepFilterNet" in packages
+    assert "DeepFilterNet-py312" not in packages
     assert "deepfilterlib" in packages
     assert "torch" in packages
     assert "torchaudio" in packages

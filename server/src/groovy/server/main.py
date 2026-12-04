@@ -151,6 +151,8 @@ def _model_provenance_metadata(model_id: str) -> dict[str, Any] | None:
         weights_hash_status = "partial"
     else:
         weights_hash_status = "unavailable"
+    from groovy.registry.runtimes import runtime_id_for_manifest
+
     return {
         "name": manifest.name,
         "version": install_state.version,
@@ -159,6 +161,7 @@ def _model_provenance_metadata(model_id: str) -> dict[str, Any] | None:
         "license": manifest.license.model_dump(),
         "weights": weights,
         "weights_hash_status": weights_hash_status,
+        "runtime_id": runtime_id_for_manifest(manifest),
     }
 
 
@@ -1483,7 +1486,11 @@ def _installed_models_payload() -> dict[str, Any]:
                 "can_remove": not busy,
                 "task_types": list(manifest.task_types) if manifest else [],
                 "inference_ready": (
-                    model_inference_ready(model_id, dev_stub=manifest.install.dev_stub)
+                    model_inference_ready(
+                        model_id,
+                        dev_stub=manifest.install.dev_stub,
+                        project_dir=str(PROJECT_DIR),
+                    )
                     if manifest
                     else False
                 ),
@@ -1532,15 +1539,22 @@ def _model_card(manifest) -> dict[str, Any]:
     state = _registry.store.get(manifest.id)
     from groovy.nodes.ai.inference_env import model_inference_ready
     from groovy.registry.compute import resolve_compute
+    from groovy.registry.runtimes import runtime_id_for_manifest
 
+    runtime_id = runtime_id_for_manifest(manifest)
     return {
         **manifest.model_dump(),
         "install_status": state.status,
         "install_progress": state.progress,
         "install_error": state.error,
         "dev_stub": manifest.install.dev_stub,
-        "inference_ready": model_inference_ready(manifest.id, dev_stub=manifest.install.dev_stub),
-        "install_complete": model_install_complete(manifest, state),
+        "runtime_id": runtime_id,
+        "inference_ready": model_inference_ready(
+            manifest.id,
+            dev_stub=manifest.install.dev_stub,
+            project_dir=str(PROJECT_DIR),
+        ),
+        "install_complete": model_install_complete(manifest, state, project_dir=PROJECT_DIR),
         # Resolved affinity for Model Browser hardware presets / card labels.
         "compute_resolved": resolve_compute(manifest),
     }
