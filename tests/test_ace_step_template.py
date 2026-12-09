@@ -198,7 +198,10 @@ def test_ace_step_sft_template_schema_and_stub_render(tmp_path: Path, monkeypatc
     assert gen["widgets"]["model"] == "ace-step-1.5-sft"
     assert gen["widgets"]["num_inference_steps"] == 50
     assert gen["widgets"]["guidance_scale"] == 7.0
-    assert style["widgets"]["text"] == "dark IDM with experimental granular texture"
+    assert style["widgets"]["text"] == (
+        "Far Eastern IDM driven by granular sound design, syncopated Berlin-style bass, "
+        "and evolving spatial chord structures."
+    )
     assert lyrics["widgets"]["text"] == ""
     assert any(
         link["from"] == ["n0", 0] and link["to"] == ["n1", 0] and link["type"] == "TEXT"

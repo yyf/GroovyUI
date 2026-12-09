@@ -5,7 +5,7 @@
   "metadata": {
     "title": "Text to Music",
     "author": "groovy",
-    "description": "Text-to-music with ACE-Step 1.5 SFT (~2B). Two Prompt wires into GenerateAudio: style (prompt) and optional lyrics. Empty lyrics = instrumental. CFG defaults: 50 steps, guidance 7. Install ace-step-1.5-sft before first real Render. Prefer NVIDIA CUDA.",
+    "description": "Text-to-music with ACE-Step 1.5 SFT (~2B). Two Prompt wires into GenerateAudio: style (prompt) and optional lyrics. Empty lyrics = instrumental. CFG defaults: 50 steps, guidance 7. Install ace-step-1.5-sft before first real Render. Prefer NVIDIA CUDA. On Mac, swap GenerateAudio model to mrt2_small (Magenta RealTime Small, MLX) for a lighter steered instrumental render.",
     "tags": [
       "starter",
       "featured",
@@ -19,7 +19,7 @@
       "cfg"
     ],
     "created_at": "2026-10-26T00:00:00Z",
-    "modified_at": "2026-11-19T19:00:00Z"
+    "modified_at": "2026-12-09T00:00:00Z"
   },
   "nodes": [
     {
@@ -30,7 +30,7 @@
         "y": 320.0
       },
       "widgets": {
-        "text": "Text → Music (ACE-Step 1.5 SFT)\nTwo TEXT wires into GenerateAudio: prompt = style/sound, lyrics = optional words (leave empty for instrumental).\nSFT uses CFG (~50 steps, guidance ≈ 7). Prefer CUDA — CPU on Mac is slow and RAM-heavy.\nPlay = cached PCM audition after Render."
+        "text": "Text → Music (ACE-Step 1.5 SFT)\nTwo TEXT wires into GenerateAudio: prompt = style/sound, lyrics = optional words (leave empty for instrumental).\nSFT uses CFG (~50 steps, guidance ≈ 7). Prefer CUDA — CPU on Mac is slow and RAM-heavy.\nMac tip: swap GenerateAudio model → mrt2_small (Magenta RealTime Small, MLX; install from Model Browser). Lyrics unused on Magenta; attribute Google DeepMind (CC-BY-4.0).\nPlay = cached PCM audition after Render."
       }
     },
     {
@@ -41,7 +41,7 @@
         "y": 80.0
       },
       "widgets": {
-        "text": "dark IDM with experimental granular texture",
+        "text": "Far Eastern IDM driven by granular sound design, syncopated Berlin-style bass, and evolving spatial chord structures.",
         "language": "en"
       }
     },
@@ -66,7 +66,7 @@
       },
       "widgets": {
         "model": "ace-step-1.5-sft",
-        "prompt": "dark IDM with experimental granular texture",
+        "prompt": "Far Eastern IDM driven by granular sound design, syncopated Berlin-style bass, and evolving spatial chord structures.",
         "lyrics_text": "",
         "seed": 42,
         "seconds_total": 15.0,

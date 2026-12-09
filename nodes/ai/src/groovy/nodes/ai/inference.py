@@ -1117,6 +1117,8 @@ def run_generate_audio(cache: CacheStore, kwargs: dict) -> list[dict]:
         (
             15.0
             if model_id in ("ace-step-1.5", "ace-step-1.5-sft", "ace-step-1.5-2b-turbo")
+            else 4.0
+            if model_id == "mrt2_small"
             else 8.0
             if model_id
             in (
@@ -1866,6 +1868,7 @@ def generate_audio_waveform(
     from groovy.nodes.ai.inference_env import (
         ace_step_available,
         inference_stub_enabled,
+        magenta_rt_available,
         musicgen_small_available,
         stable_audio_available,
         stable_audio_3_available,
@@ -1994,6 +1997,28 @@ def generate_audio_waveform(
             reference_pcm=reference_pcm,
             reference_sample_rate=reference_sample_rate or sample_rate,
             audio_cover_strength=audio_cover_strength,
+        )
+
+    if model_id == "mrt2_small":
+        if inference_stub_enabled():
+            return _generate_audio_stub(
+                prompt, sample_rate=sample_rate, midi=midi, model_id=model_id, seed=effective_stub
+            )
+        if not magenta_rt_available():
+            raise RuntimeError(
+                "Magenta RealTime 2 Small is not installed. "
+                "Install mrt2_small from Model Browser (Cmd+K) "
+                "(requires magenta-rt[mlx] on Apple Silicon)."
+            )
+        from groovy.nodes.ai.backends.magenta_rt_runner import (
+            generate_from_text as mrt_generate,
+        )
+
+        return mrt_generate(
+            prompt,
+            sample_rate=sample_rate,
+            seconds_total=seconds_total,
+            seed=seed,
         )
 
     if inference_stub_enabled():

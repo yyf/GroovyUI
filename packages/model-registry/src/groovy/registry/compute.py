@@ -33,6 +33,7 @@ _APPLE_IDS = frozenset(
         "step-audio-editx",
         "stable-audio-3-small-music",
         "stable-audio-3-small-sfx",
+        "mrt2_small",
         "ltx-video",
         "ltx-2.3-q4",
         "ltx-2.5",
