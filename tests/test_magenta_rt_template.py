@@ -36,24 +36,26 @@ def test_mrt2_small_catalog_manifest() -> None:
 
 
 def test_magenta_rt_asset_readiness_helpers(tmp_path: Path, monkeypatch) -> None:
+    """Readiness helpers must not require the optional ``magenta_rt`` package (CI)."""
     from groovy.nodes.ai.backends import magenta_rt_runner as runner
 
     home = tmp_path / "mrt2_small"
     monkeypatch.setenv("GROOVY_MAGENTA_RT_ROOT", str(home))
     monkeypatch.setenv("GROOVY_PROJECT_DIR", str(tmp_path))
-    assert runner.magenta_rt_assets_ready() is False
+    assert runner.magenta_model_root() == home.resolve()
+    assert "Documents/Magenta" not in str(runner.magenta_model_root())
+    assert runner.magenta_rt_assets_ready(home) is False
     (home / "resources" / "musiccoca").mkdir(parents=True)
     (home / "resources" / "musiccoca" / "x.bin").write_bytes(b"x")
     (home / "resources" / "spectrostream").mkdir(parents=True)
     (home / "resources" / "spectrostream" / "encoder.safetensors").write_bytes(b"y")
-    assert runner.magenta_rt_assets_ready() is False
+    assert runner.magenta_rt_assets_ready(home) is False
     model_dir = home / "models" / "mrt2_small"
     model_dir.mkdir(parents=True)
     (model_dir / "mrt2_small.mlxfn").write_bytes(b"m")
     (model_dir / "mrt2_small_state.safetensors").write_bytes(b"s")
-    assert runner.magenta_rt_assets_ready() is True
-    assert runner.magenta_model_root() == home.resolve()
-    assert "Documents/Magenta" not in str(runner.configure_magenta_home())
+    assert runner.magenta_rt_assets_ready(home) is True
+    assert runner.magenta_rt_assets_ready() is True  # resolves via GROOVY_MAGENTA_RT_ROOT
 
 
 def test_text_to_music_template_supports_mrt2_small_swap() -> None:

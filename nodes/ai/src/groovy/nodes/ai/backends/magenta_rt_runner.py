@@ -96,8 +96,11 @@ def _resources_ready(home: Path) -> bool:
 
 
 def magenta_rt_assets_ready(home: Path | None = None) -> bool:
-    """True when Magenta home has resources + (mlxfn or safetensors) for mrt2_small."""
-    root = home if home is not None else configure_magenta_home()
+    """True when Magenta home has resources + (mlxfn or safetensors) for mrt2_small.
+
+    Does not import ``magenta_rt`` — safe to call in CI without the optional dep.
+    """
+    root = home if home is not None else magenta_model_root()
     return _resources_ready(root) and (_mlxfn_ready(root) or _checkpoint_ready(root))
 
 
