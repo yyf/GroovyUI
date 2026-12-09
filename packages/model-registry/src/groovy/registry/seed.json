@@ -2419,6 +2419,102 @@
       }
     },
     {
+      "id": "mrt2_small",
+      "status": "published",
+      "trust": "verified",
+      "name": "Magenta RealTime 2 Small",
+      "description": "Google DeepMind Magenta RealTime 2 small (~230M) for steered instrumental music. Text style prompt → stereo 48 kHz. Apple Silicon MLX primary (offline chunked render in GroovyUI — not a live studio engine). Try from Text to Music by swapping GenerateAudio model to mrt2_small. Code Apache-2.0; weights CC-BY-4.0 (attribution required). Install pulls magenta-rt[mlx]; first Real render auto-downloads MusicCoCa / SpectroStream / mrt2_small into .groovy/models/mrt2_small.",
+      "task_types": [
+        "music-generation",
+        "generation"
+      ],
+      "tags": [
+        "magenta",
+        "magenta-realtime",
+        "mrt2",
+        "mrt2_small",
+        "generation",
+        "text-to-music",
+        "music",
+        "mlx",
+        "apple-silicon",
+        "mac",
+        "live-music-model"
+      ],
+      "author": "Google DeepMind",
+      "license": {
+        "spdx": "CC-BY-4.0",
+        "commercial_ok": true,
+        "attribution_required": true,
+        "confidence": 1.0,
+        "notes": "Codebase Apache-2.0 (magenta/magenta-realtime). Weights CC-BY-4.0. Google claims no rights in outputs; do not generate infringing content. Attribute Magenta RealTime / Google DeepMind in Compliance."
+      },
+      "vram_gb_estimate": 2,
+      "download_size_mb_estimate": 1500,
+      "compatible_nodes": [
+        "GenerateAudio"
+      ],
+      "hf_repo": "google/magenta-realtime-2",
+      "install": {
+        "dev_stub": false,
+        "python_deps": [
+          {
+            "package": "numpy",
+            "version": ">=1.24.0"
+          },
+          {
+            "package": "soundfile",
+            "version": ">=0.12.0"
+          },
+          {
+            "package": "huggingface_hub",
+            "version": ">=0.20.0"
+          },
+          {
+            "package": "magenta-rt[mlx]",
+            "version": ">=2.0.0"
+          }
+        ],
+        "verify_imports": [
+          "magenta_rt"
+        ]
+      },
+      "inference_params": [
+        {
+          "name": "seconds_total",
+          "type": "FLOAT",
+          "default": 4.0,
+          "min": 1.0,
+          "max": 30.0,
+          "description": "Offline render length in seconds (chunked Magenta frames @ 25 Hz)."
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "description": "Reserved; Magenta RT path may ignore seed until upstream exposes it."
+        }
+      ],
+      "similar_models": [
+        "ace-step-1.5-2b-turbo",
+        "ace-step-1.5-sft",
+        "stable-audio-3-small-music",
+        "musicgen-small"
+      ],
+      "architecture_notes": "GenerateAudio Real path: magenta-rt 3.x MagentaRTStdMlxfn (preferred) / MagentaRTMlx / MagentaRTJax; size=mrt2_small; conditioning via MUSICCOCA.key. Studio uses offline chunked generate → cache PCM (patch-bay), not in-editor live streaming.",
+      "compute": {
+        "runtimes": [
+          "mlx",
+          "cuda"
+        ],
+        "requires_cuda": false,
+        "label": "MLX Mac · ~2 GB · CC-BY-4.0",
+        "memory_note": "mrt2_small realtime-capable on Apple Silicon Air-class; GroovyUI v1 is offline render."
+      }
+    },
+    {
       "id": "ace-step-cny-lora",
       "status": "published",
       "trust": "verified",

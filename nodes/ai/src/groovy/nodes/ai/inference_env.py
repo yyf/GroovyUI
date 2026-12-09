@@ -99,6 +99,15 @@ def ace_step_available() -> bool:
         return False
 
 
+def magenta_rt_available() -> bool:
+    try:
+        import magenta_rt  # noqa: F401
+
+        return True
+    except ImportError:
+        return False
+
+
 def demucs_available() -> bool:
     try:
         import demucs.apply  # noqa: F401

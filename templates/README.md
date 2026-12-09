@@ -17,7 +17,7 @@ This README lists **only** `STANDARD_BUNDLED_TEMPLATE_IDS` from `apps/studio/src
 | Rutt/Etra Scan Processor | [rutt-etra-scan.groovy.json](rutt-etra-scan.groovy.json) | — (LoadVideo luma → Z Push grayscale scan terrain → PreviewVideo; modular DSP) |
 | TTS with Emotion Editing | [tts-emotion-edit.groovy.json](tts-emotion-edit.groovy.json) | `kokoro-82m`, `step-audio-editx` (Step = MLX on Apple Silicon or CUDA+vLLM on Linux) |
 | Text to MIDI | [text-to-midi.groovy.json](text-to-midi.groovy.json) | `midi-llm` → PreviewMidi / SaveMidi; SynthMidi (pretty_midi DSP) → SaveAudio; path demo: `midi-gen` |
-| Text to Music | [ace-step-1.5-sft.groovy.json](ace-step-1.5-sft.groovy.json) | `ace-step-1.5-sft` (MIT; prefer NVIDIA CUDA) — style + optional lyrics Prompts |
+| Text to Music | [ace-step-1.5-sft.groovy.json](ace-step-1.5-sft.groovy.json) | Default `ace-step-1.5-sft` (MIT; prefer NVIDIA CUDA) — style + optional lyrics. Swap GenerateAudio model to `mrt2_small` (Magenta RealTime Small, CC-BY-4.0; MLX Mac) for a lighter steered instrumental try. |
 | ASR Benchmark — WER / CER | [asr-benchmark-wer-cer.groovy.json](asr-benchmark-wer-cer.groovy.json) | `kokoro-82m` → `whisper-small-en` ∥ `whisper-large-v3-turbo`; drag-select transcript Previews for WER A/B |
 | Demucs vs Open-Unmix — Stem A/B | [demucs-vs-openunmix.groovy.json](demucs-vs-openunmix.groovy.json) | `demucs-v4` ∥ `openunmix-umx` vocals; A/B pairwise (no GT): loudness / waveform / SDR / SI-SDR / mel cosine / LSD |
 | ACE-Step Dual LoRA A/B | [ace-step-dual-lora-ab.groovy.json](ace-step-dual-lora-ab.groovy.json) | Experimental: turbo + `ace-step-cny-lora` ∥ `ace-step-ambient-lora` (NC / community); Inspector A/B |

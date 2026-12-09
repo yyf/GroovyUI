@@ -586,6 +586,7 @@ class GenerateAudio(GroovyNode):
         "ace-step-1.5",
         "ace-step-1.5-sft",
         "ace-step-1.5-2b-turbo",
+        "mrt2_small",
     ]
     # Slot 0 AUDIO + slot 1 GENERATE_LOG (parity with GenerateVideo / inference.run_generate_audio).
     RETURN_TYPES = ("AUDIO", "GENERATE_LOG")
