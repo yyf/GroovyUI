@@ -10142,3 +10142,216 @@ body {
   font-size: 10px;
   margin: 0;
 }
+
+.gated-access--inline {
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--border-silver);
+  background: var(--bg-elevated);
+}
+
+.gated-access--dock {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  width: min(440px, calc(100vw - 48px));
+  max-height: calc(100vh - 150px);
+  overflow: auto;
+  padding: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-silver);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.62);
+}
+
+.gated-access--dock h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 560;
+}
+
+.gated-access--inline h3 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 560;
+}
+
+.gated-access--compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gated-access--compact button,
+.gated-access__footer button {
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-silver);
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.gated-access__kicker {
+  margin: 0 0 6px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.gated-access__panel h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 560;
+}
+
+.gated-access__lede,
+.gated-access__hint,
+.gated-access__step p,
+.gated-access__reason {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.gated-access__reason {
+  margin-top: 10px;
+  color: var(--accent-text);
+}
+
+.gated-access__steps {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gated-access__step {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel);
+}
+
+.gated-access__step--done {
+  border-color: var(--border-silver);
+}
+
+.gated-access__step strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 560;
+}
+
+.gated-access__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.gated-access__actions a,
+.gated-access__actions button {
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-silver);
+  padding: 5px 8px;
+  text-decoration: none;
+  text-align: center;
+  cursor: pointer;
+}
+
+.gated-access__actions button:disabled,
+.gated-access__footer button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.gated-access__token {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.gated-access__token input {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--bg-recessed);
+  border: 1px solid var(--border-dim);
+  padding: 6px 8px;
+}
+
+.gated-access__progress {
+  margin-top: 6px !important;
+  color: var(--text-primary) !important;
+}
+
+.gated-access__error {
+  margin: 10px 0 0;
+  color: var(--accent-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.gated-access__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.gated-access--dock .gated-access__footer {
+  position: sticky;
+  bottom: 0;
+  padding-top: 8px;
+  background: var(--bg-panel);
+}
+
+.gated-access__continue {
+  border-color: var(--text-primary) !important;
+}
+
+.gated-access__hint {
+  margin-top: 10px;
+}
+
+.gated-access-banner {
+  position: fixed;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-silver);
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.gated-access-banner button {
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-primary);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-silver);
+  padding: 5px 8px;
+  cursor: pointer;
+}

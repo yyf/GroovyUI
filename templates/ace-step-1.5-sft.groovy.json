@@ -5,7 +5,7 @@
   "metadata": {
     "title": "Text to Music",
     "author": "groovy",
-    "description": "Text-to-music with ACE-Step 1.5 SFT (~2B). Two Prompt wires into GenerateAudio: style (prompt) and optional lyrics. Empty lyrics = instrumental. CFG defaults: 50 steps, guidance 7. Install ace-step-1.5-sft before first real Render. Prefer NVIDIA CUDA. On Mac, swap GenerateAudio model to mrt2_small (Magenta RealTime Small, MLX) for a lighter steered instrumental render.",
+    "description": "Text-to-music with ACE-Step 1.5 SFT (~2B). Two Prompt wires into GenerateAudio: style (prompt) and optional lyrics. Empty lyrics = instrumental. CFG defaults: 50 steps, guidance 7. Install ace-step-1.5-sft before first real Render. Prefer NVIDIA CUDA. On Mac, swap GenerateAudio model to mrt2_small (Magenta RealTime Small, MLX) for a lighter steered instrumental render. Swap to stable-audio-3-small-music for Stable Audio 3 Small Music; the node then walks through Hugging Face agreement.",
     "tags": [
       "starter",
       "featured",
@@ -30,7 +30,7 @@
         "y": 320.0
       },
       "widgets": {
-        "text": "Text → Music (ACE-Step 1.5 SFT)\nTwo TEXT wires into GenerateAudio: prompt = style/sound, lyrics = optional words (leave empty for instrumental).\nSFT uses CFG (~50 steps, guidance ≈ 7). Prefer CUDA — CPU on Mac is slow and RAM-heavy.\nMac tip: swap GenerateAudio model → mrt2_small (Magenta RealTime Small, MLX; install from Model Browser). Lyrics unused on Magenta; attribute Google DeepMind (CC-BY-4.0).\nPlay = cached PCM audition after Render."
+        "text": "Text → Music (ACE-Step 1.5 SFT)\nTwo TEXT wires into GenerateAudio: prompt = style/sound, lyrics = optional words (leave empty for instrumental).\nSFT uses CFG (~50 steps, guidance ≈ 7). Prefer CUDA — CPU on Mac is slow and RAM-heavy.\nMac tip: swap GenerateAudio model → mrt2_small (Magenta RealTime Small, MLX; install from Model Browser). Lyrics unused on Magenta; attribute Google DeepMind (CC-BY-4.0).\nStable Audio: swap GenerateAudio model → stable-audio-3-small-music. The node walks through Hugging Face agreement, token, and install.\nPlay = cached PCM audition after Render."
       }
     },
     {
