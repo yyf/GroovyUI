@@ -17,8 +17,8 @@ describe("templateLicenseMatrix", () => {
     expect(isCommerciallyCleared("empty-canvas")).toBe(true);
     expect(isCommerciallyCleared("hello-groovy")).toBe(true);
     expect(isCommerciallyCleared("podcast-denoise")).toBe(true);
-    expect(isCommerciallyCleared("isolate-vocals-to-transcribe")).toBe(true);
-    expect(isCommerciallyCleared("isolate-vocals-to-transcribe-translate")).toBe(true);
+    expect(isCommerciallyCleared("isolate-vocals-to-transcribe")).toBe(false);
+    expect(isCommerciallyCleared("isolate-vocals-to-transcribe-translate")).toBe(false);
     expect(isCommerciallyCleared("prompt-modular-synth")).toBe(true);
     expect(isCommerciallyCleared("moving-clouds")).toBe(true);
     expect(isCommerciallyCleared("shepard-tone")).toBe(true);
@@ -27,7 +27,7 @@ describe("templateLicenseMatrix", () => {
     expect(isCommerciallyCleared("text-to-midi")).toBe(true);
     expect(isCommerciallyCleared("ace-step-1.5-sft")).toBe(true);
     expect(isCommerciallyCleared("asr-benchmark-wer-cer")).toBe(true);
-    expect(isCommerciallyCleared("demucs-vs-openunmix")).toBe(true);
+    expect(isCommerciallyCleared("demucs-vs-openunmix")).toBe(false);
     expect(isCommerciallyCleared("watermark-embed-detect")).toBe(true);
     expect(isCommerciallyCleared("ace-step-dual-lora-ab")).toBe(false);
     expect(isCommerciallyCleared("text-to-video")).toBe(false);
@@ -50,8 +50,9 @@ describe("templateLicenseMatrix", () => {
       summary.total,
     );
     // ace-step-dual-lora-ab + text-to-video (LTX Community) are conference-only.
-    expect(summary.commercialSafe).toBe(STANDARD_BUNDLED_TEMPLATE_IDS.length - 2);
+    // Three Demucs templates are caution until weight license is confirmed.
+    expect(summary.commercialSafe).toBe(STANDARD_BUNDLED_TEMPLATE_IDS.length - 5);
     expect(summary.conferenceOnly).toBe(2);
-    expect(summary.caution).toBe(0);
+    expect(summary.caution).toBe(3);
   });
 });
