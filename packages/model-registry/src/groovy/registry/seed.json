@@ -21,7 +21,9 @@
         "spdx": "MIT",
         "commercial_ok": true,
         "attribution_required": false,
-        "confidence": 1.0
+        "confidence": 0.75,
+        "code_spdx": "MIT OR Apache-2.0",
+        "notes": "DeepFilterNet code is dual-licensed MIT OR Apache-2.0. Catalog SPDX records MIT (PyPI). Pretrained checkpoint redistribution is not separately documented upstream — confirm before bundling weights."
       },
       "vram_gb_estimate": 1,
       "download_size_mb_estimate": 50,
@@ -122,9 +124,11 @@
       "author": "Meta",
       "license": {
         "spdx": "MIT",
-        "commercial_ok": true,
-        "attribution_required": false,
-        "confidence": 1.0
+        "commercial_ok": false,
+        "attribution_required": true,
+        "confidence": 0.45,
+        "code_spdx": "MIT",
+        "notes": "Demucs code is MIT. Author stated pretrained weights are not covered by MIT and were released for scientific/research use (MUSDB lineage). Current README: weight license is unclear; Meta cannot grant a license. Treat weights as uncleared for commercial shipping."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 100,
@@ -245,9 +249,11 @@
       "author": "Meta",
       "license": {
         "spdx": "MIT",
-        "commercial_ok": true,
-        "attribution_required": false,
-        "confidence": 1.0
+        "commercial_ok": false,
+        "attribution_required": true,
+        "confidence": 0.45,
+        "code_spdx": "MIT",
+        "notes": "Demucs code is MIT. Author stated pretrained weights are not covered by MIT and were released for scientific/research use (MUSDB lineage). Current README: weight license is unclear; htdemucs_6s was trained on Meta internal data and likely CC-BY-NC. Treat weights as uncleared for commercial shipping."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 100,
@@ -478,7 +484,8 @@
         "spdx": "MIT",
         "commercial_ok": true,
         "attribution_required": true,
-        "confidence": 0.8
+        "confidence": 0.8,
+        "notes": "Pipeline card is MIT and HF-gated (accept conditions + token). Speaker-embedding components used by the pipeline may be CC-BY-4.0 — keep attribution."
       },
       "vram_gb_estimate": 2,
       "download_size_mb_estimate": 200,
@@ -521,7 +528,9 @@
         "spdx": "CC-BY-NC-4.0",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "code_spdx": "MIT",
+        "notes": "F5-TTS code is MIT. Official pretrained checkpoints are CC-BY-NC-4.0 (Emilia training data)."
       },
       "vram_gb_estimate": 6,
       "download_size_mb_estimate": 1300,
@@ -569,7 +578,8 @@
         "spdx": "Apache-2.0",
         "commercial_ok": true,
         "attribution_required": false,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "notes": "Kokoro-82M weights and hexgrad/kokoro inference are Apache-2.0. Runtime install of kokoro/misaki can pull espeak-ng / phonemizer-fork (GPL-3.0-or-later). Do not bundle those GPL components without notices and corresponding-source obligations."
       },
       "vram_gb_estimate": 1,
       "download_size_mb_estimate": 350,
@@ -874,9 +884,11 @@
       "author": "RVC Project",
       "license": {
         "spdx": "MIT",
-        "commercial_ok": true,
-        "attribution_required": false,
-        "confidence": 1.0
+        "commercial_ok": false,
+        "attribution_required": true,
+        "confidence": 0.5,
+        "code_spdx": "MIT",
+        "notes": "RVC WebUI code is MIT. Hugging Face lj1995/VoiceConversionWebUI historically carried a research-only license note for the package, while GitHub later shipped MIT. Pretrained_v2, hubert_base, and rmvpe weight terms are not confirmed. Treat base weights as uncleared for commercial shipping. User voice checkpoints keep their own rights."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 250,
@@ -914,7 +926,8 @@
         "spdx": "CC-BY-NC-4.0",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "notes": "ACIDS-IRCAM RAVE code and pretrained checkpoints are CC-BY-NC-4.0. Mirror AEmotionStudio/rave-models inherits the same non-commercial terms."
       },
       "vram_gb_estimate": 2,
       "download_size_mb_estimate": 45,
@@ -977,8 +990,9 @@
       "license": {
         "spdx": "MIT",
         "commercial_ok": true,
-        "attribution_required": false,
-        "confidence": 1.0
+        "attribution_required": true,
+        "confidence": 0.85,
+        "notes": "UVR-team MDX-Net weights are offered under MIT with credit to UVR and its developers. Third-party checkpoints distributed through UVR (for example Kim vocal models) keep their own terms — confirm the exact file before commercial shipping."
       },
       "vram_gb_estimate": 2,
       "download_size_mb_estimate": 600,
@@ -1013,7 +1027,8 @@
         "spdx": "MIT",
         "commercial_ok": true,
         "attribution_required": false,
-        "confidence": 1.0
+        "confidence": 0.85,
+        "notes": "Spleeter JOSS paper states source code and pretrained models are MIT. The repository README emphasizes the code license; keep the MIT notice when redistributing weights."
       },
       "vram_gb_estimate": 1,
       "download_size_mb_estimate": 120,
@@ -1246,10 +1261,11 @@
       ],
       "author": "ASVspoof",
       "license": {
-        "spdx": "TBD",
+        "spdx": "LicenseRef-Unverified",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 0.5
+        "confidence": 0.3,
+        "notes": "Dev stub until weights and the upstream license are verified. Do not treat as commercially cleared."
       },
       "vram_gb_estimate": 2,
       "download_size_mb_estimate": 100,
@@ -1361,7 +1377,9 @@
         "spdx": "CC-BY-NC-4.0",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "code_spdx": "MIT",
+        "notes": "AudioCraft / MusicGen code is MIT. Weights are CC-BY-NC-4.0."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 2400,
@@ -1465,7 +1483,9 @@
         "spdx": "CC-BY-NC-4.0",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "code_spdx": "MIT",
+        "notes": "AudioCraft / MusicGen code is MIT. Weights are CC-BY-NC-4.0."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 2400,
@@ -1549,7 +1569,8 @@
         "spdx": "LicenseRef-StabilityAI-Community",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "notes": "Stability AI Community License: research/non-commercial, plus limited commercial use under US$1M annual revenue with registration. Catalog marks commercial_ok false by default. Display “Powered by Stability AI” when the license requires it."
       },
       "vram_gb_estimate": 8,
       "download_size_mb_estimate": 4500,
@@ -1669,7 +1690,7 @@
         "commercial_ok": false,
         "attribution_required": true,
         "confidence": 1.0,
-        "notes": "Also redistributes Gemma components under Gemma Terms of Use."
+        "notes": "Stability AI Community License (limited commercial under US$1M with registration; catalog commercial_ok false by default). Also redistributes Gemma components under Gemma Terms of Use. Display “Powered by Stability AI” when required."
       },
       "vram_gb_estimate": 2,
       "download_size_mb_estimate": 3500,
@@ -1804,7 +1825,7 @@
         "commercial_ok": false,
         "attribution_required": true,
         "confidence": 1.0,
-        "notes": "Also redistributes Gemma components under Gemma Terms of Use."
+        "notes": "Stability AI Community License (limited commercial under US$1M with registration; catalog commercial_ok false by default). Also redistributes Gemma components under Gemma Terms of Use. Display “Powered by Stability AI” when required."
       },
       "vram_gb_estimate": 2,
       "download_size_mb_estimate": 3500,
@@ -1937,7 +1958,8 @@
         "spdx": "LicenseRef-StabilityAI-Community",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "notes": "Stability AI Community License: research/non-commercial, plus limited commercial use under US$1M annual revenue with registration. Catalog marks commercial_ok false by default. Display “Powered by Stability AI” when the license requires it."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 5000,
@@ -2447,6 +2469,7 @@
         "commercial_ok": true,
         "attribution_required": true,
         "confidence": 1.0,
+        "code_spdx": "Apache-2.0",
         "notes": "Codebase Apache-2.0 (magenta/magenta-realtime). Weights CC-BY-4.0. Google claims no rights in outputs; do not generate infringing content. Attribute Magenta RealTime / Google DeepMind in Compliance."
       },
       "vram_gb_estimate": 2,
@@ -2703,10 +2726,12 @@
       ],
       "author": "DiffSinger",
       "license": {
-        "spdx": "MIT",
-        "commercial_ok": true,
-        "attribution_required": false,
-        "confidence": 1.0
+        "spdx": "CC-BY-NC-ND-4.0",
+        "commercial_ok": false,
+        "attribution_required": true,
+        "confidence": 0.7,
+        "code_spdx": "Apache-2.0",
+        "notes": "DiffSinger code is Apache-2.0. OpenCpop dataset and derived singing checkpoints are CC BY-NC-ND 4.0 (non-commercial, no derivatives). Dev stub until a commercially cleared voicebank is wired."
       },
       "vram_gb_estimate": 4,
       "download_size_mb_estimate": 800,
@@ -2971,7 +2996,7 @@
         "commercial_ok": true,
         "attribution_required": true,
         "confidence": 0.9,
-        "notes": "Stub path is local GroovyUI placeholder video. Upstream Lightricks/LTX-Video (when wired) is Apache-2.0 on Hugging Face."
+        "notes": "Path-demo is a local GroovyUI placeholder video under the project Apache-2.0 license. Do not treat this card as clearance for Lightricks LTX-Video weights, which use the LTXV Open Weights License (community; US$10M revenue threshold)."
       },
       "vram_gb_estimate": 0,
       "download_size_mb_estimate": 0,
@@ -3266,9 +3291,11 @@
       "author": "Meta",
       "license": {
         "spdx": "MIT",
-        "commercial_ok": true,
-        "attribution_required": false,
-        "confidence": 1.0
+        "commercial_ok": false,
+        "attribution_required": true,
+        "confidence": 0.45,
+        "code_spdx": "MIT",
+        "notes": "Aliases demucs-v4 weights. Demucs code is MIT. Author stated pretrained weights are not covered by MIT and were released for scientific/research use (MUSDB lineage). Current README: weight license is unclear. Treat weights as uncleared for commercial shipping."
       },
       "vram_gb_estimate": 6,
       "download_size_mb_estimate": 100,
@@ -3742,7 +3769,9 @@
         "spdx": "CC-BY-NC-4.0",
         "commercial_ok": false,
         "attribution_required": true,
-        "confidence": 1.0
+        "confidence": 1.0,
+        "code_spdx": "MIT",
+        "notes": "SeamlessM4T v2 weights are CC-BY-NC-4.0. seamless_communication code and non-generative components are MIT."
       },
       "vram_gb_estimate": 12,
       "download_size_mb_estimate": 9000,
@@ -4024,7 +4053,8 @@
         "commercial_ok": true,
         "attribution_required": true,
         "confidence": 1.0,
-        "notes": "Upstream OPUS-MT pretrained models are CC-BY-4.0; some Hub cards mislabel Apache-2.0."
+        "code_spdx": "MIT",
+        "notes": "Upstream OPUS-MT pretrained models are CC-BY-4.0; some Hub cards mislabel Apache-2.0. Opus-MT tooling is MIT."
       },
       "vram_gb_estimate": 1,
       "download_size_mb_estimate": 300,
@@ -4119,7 +4149,8 @@
         "commercial_ok": true,
         "attribution_required": true,
         "confidence": 1.0,
-        "notes": "Upstream OPUS-MT pretrained models are CC-BY-4.0; some Hub cards mislabel Apache-2.0."
+        "code_spdx": "MIT",
+        "notes": "Upstream OPUS-MT pretrained models are CC-BY-4.0; some Hub cards mislabel Apache-2.0. Opus-MT tooling is MIT."
       },
       "vram_gb_estimate": 1,
       "download_size_mb_estimate": 300,

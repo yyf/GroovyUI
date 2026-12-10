@@ -51,7 +51,7 @@ export default function TemplateLicensePanel() {
           </tbody>
         </table>
         <p className="about-panel__body template-license-panel__foot">
-          Commercial Safe = MIT / Apache-2.0 (or DSP-only).
+          Commercial Safe = commercially cleared catalog weights (MIT / Apache-2.0 / disclosed CC-BY) or DSP-only. Caution rows need disclosure before commercial use.
         </p>
       </div>
     </aside>
