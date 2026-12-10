@@ -115,6 +115,14 @@ import {
   slowAiDownloadLabel,
 } from "./renderActivity";
 import type { JobState, ModelBrowserLaunch, NodeRenderStatus, NodeSchema, Workflow } from "./types";
+import GatedModelAccessGuide from "./components/GatedModelAccessGuide";
+import {
+  firstGatedModelId,
+  gatedAccessAckKey,
+  gatedAccessFor,
+  looksLikeGatedAccessError,
+  nodeIdForGatedModel,
+} from "./gatedModelAccess";
 import type { WorkflowClipboard } from "./workflow";
 import { nextActiveEdgeIds, resolveEdgePlaybackTarget } from "./edgePlayback";
 import { attachTransportVideoSync } from "./transportVideoSync";
@@ -237,6 +245,10 @@ export default function App() {
   const activeExecutionRef = useRef<{ cancel: () => Promise<void> } | null>(null);
   const fastPathStopRef = useRef(false);
   const [modelBrowserOpen, setModelBrowserOpen] = useState(false);
+  const [gatedAccessReason, setGatedAccessReason] = useState<string | null>(null);
+  const [gatedAccessOpenKey, setGatedAccessOpenKey] = useState(0);
+  const [gatedAccessModelId, setGatedAccessModelId] = useState<string | null>(null);
+  const [gatedAccessBannerId, setGatedAccessBannerId] = useState<string | null>(null);
   const [modelBrowserLaunch, setModelBrowserLaunch] = useState<ModelBrowserLaunch | null>(null);
   const [modelPickTarget, setModelPickTarget] = useState<{ nodeId: string; widget: string } | null>(null);
   const [complianceOpen, setComplianceOpen] = useState(false);
@@ -523,6 +535,27 @@ export default function App() {
       setLoadError(null);
       try {
         const missing = await findMissingWorkflowModels(data);
+        const gatedId = firstGatedModelId(data);
+        if (gatedId) {
+          const settings = await fetchStudioSettings().catch(() => null);
+          const gatedMissing = missing.some((entry) => entry.modelId === gatedId);
+          const needsToken = !settings?.hf_token_set;
+          if (gatedMissing || needsToken) {
+            const nodeId = nodeIdForGatedModel(data, gatedId);
+            if (nodeId) pendingSelectionRef.current = new Set([nodeId]);
+            setSelectedEdgeId(null);
+            setGatedAccessReason(null);
+            setGatedAccessOpenKey((key) => key + 1);
+            setGatedAccessModelId(gatedId);
+            setGatedAccessBannerId(gatedId);
+            openInspector();
+            setStatus(`Set up Hugging Face access for ${gatedAccessFor(gatedId)?.name ?? gatedId}`);
+            return;
+          }
+        }
+        setGatedAccessReason(null);
+        setGatedAccessModelId(null);
+        setGatedAccessBannerId(null);
         if (missing.length > 0) {
           const label = missing.map((entry) => entry.name || entry.modelId).join(", ");
           setStatus(`Install required: ${label} — Cmd+K to open Model Browser`);
@@ -1133,6 +1166,24 @@ export default function App() {
       try {
         const missing = await findMissingWorkflowModels(workflow);
         if (missing.length > 0) {
+          const gatedMissing = missing.find((entry) => gatedAccessFor(entry.modelId));
+          if (gatedMissing) {
+            const nodeId = nodeIdForGatedModel(workflow, gatedMissing.modelId);
+            if (nodeId) {
+              setNodes((current) =>
+                current.map((node) => ({ ...node, selected: node.id === nodeId })),
+              );
+            }
+            setSelectedEdgeId(null);
+            setGatedAccessReason("Accept the Hugging Face agreement, then install this model.");
+            setGatedAccessOpenKey((key) => key + 1);
+            setGatedAccessModelId(gatedMissing.modelId);
+            setGatedAccessBannerId(gatedMissing.modelId);
+            openInspector();
+            setStatus(`Set up Hugging Face access for ${gatedMissing.name || gatedMissing.modelId}`);
+            setRunning(false);
+            return false;
+          }
           const label = missing.map((entry) => entry.name || entry.modelId).join(", ");
           const needsFamilyRuntime = missing.some((entry) => entry.reason === "runtime_missing");
           const needsInferenceSetup = missing.some((entry) => entry.reason === "inference_not_ready");
@@ -1149,6 +1200,38 @@ export default function App() {
           });
           setRunning(false);
           return false;
+        }
+
+        const gatedId = firstGatedModelId(workflow);
+        if (gatedId && !inferenceStubActive) {
+          const settings = await fetchStudioSettings().catch(() => null);
+          let acknowledged = false;
+          try {
+            acknowledged = localStorage.getItem(gatedAccessAckKey(gatedId)) === "1";
+          } catch {
+            acknowledged = false;
+          }
+          if (!settings?.hf_token_set || !acknowledged) {
+            const nodeId = nodeIdForGatedModel(workflow, gatedId);
+            if (nodeId) {
+              setNodes((current) =>
+                current.map((node) => ({ ...node, selected: node.id === nodeId })),
+              );
+            }
+            setSelectedEdgeId(null);
+            setGatedAccessReason(
+              settings?.hf_token_set
+                ? "Accept the Hugging Face agreement before the first Render."
+                : "Save a Hugging Face token from the account that accepted the agreement.",
+            );
+            setGatedAccessOpenKey((key) => key + 1);
+            setGatedAccessModelId(gatedId);
+            setGatedAccessBannerId(gatedId);
+            openInspector();
+            setStatus(`Set up Hugging Face access for ${gatedAccessFor(gatedId)?.name ?? gatedId}`);
+            setRunning(false);
+            return false;
+          }
         }
 
         setStatus("Rendering…");
@@ -1434,6 +1517,23 @@ export default function App() {
         } else {
           const message = formatJobError(job.error);
           setStatus(`Failed: ${message}`);
+          if (looksLikeGatedAccessError(message) || looksLikeGatedAccessError(job.error)) {
+            const gatedId = firstGatedModelId(working);
+            if (gatedId) {
+              const nodeId = nodeIdForGatedModel(working, gatedId);
+              if (nodeId) {
+                setNodes((current) =>
+                  current.map((node) => ({ ...node, selected: node.id === nodeId })),
+                );
+              }
+              setSelectedEdgeId(null);
+              setGatedAccessReason(message);
+              setGatedAccessOpenKey((key) => key + 1);
+              setGatedAccessModelId(gatedId);
+              setGatedAccessBannerId(gatedId);
+              openInspector();
+            }
+          }
           if (job.outputs && Object.keys(job.outputs).length > 0) {
             setNodeStatus((prev) => ({
               ...prev,
@@ -1465,7 +1565,7 @@ export default function App() {
         setProgress(undefined);
       }
     },
-    [workflow, selectedNodeId, openModelBrowser, setNodes, forceRebuildNext, openInspector],
+    [workflow, selectedNodeId, openModelBrowser, setNodes, forceRebuildNext, openInspector, inferenceStubActive],
   );
 
   const cancelRender = useCallback(() => {
@@ -2046,12 +2146,28 @@ export default function App() {
             };
           });
           setNodeStatus((prev) => ({ ...prev, [nodeId]: "stale" }));
+          if (widget === "model" && gatedAccessFor(modelId)) {
+            setNodes((current) =>
+              current.map((entry) => ({ ...entry, selected: entry.id === nodeId })),
+            );
+            setSelectedEdgeId(null);
+            setGatedAccessReason(null);
+            setGatedAccessOpenKey((key) => key + 1);
+            setGatedAccessModelId(modelId);
+            setGatedAccessBannerId(modelId);
+            openInspector();
+            setStatus(`Set up Hugging Face access for ${gatedAccessFor(modelId)?.name ?? modelId}`);
+          } else if (widget === "model") {
+            setGatedAccessReason(null);
+            setGatedAccessModelId(null);
+            setGatedAccessBannerId(null);
+          }
         });
         setModelPickTarget(null);
       }
       setModelBrowserOpen(false);
     },
-    [modelPickTarget, nodeSchemas, setWorkflow],
+    [modelPickTarget, nodeSchemas, setWorkflow, setNodes, openInspector],
   );
 
   const handleDropModel = useCallback(
@@ -2075,11 +2191,21 @@ export default function App() {
         });
         setLastJob(null);
         setViewportFitKey((key) => key + 1);
-        setStatus(`Dropped ${nodeType} with ${modelId}`);
+        if (gatedAccessFor(modelId)) {
+          setSelectedEdgeId(null);
+          setGatedAccessReason(null);
+          setGatedAccessOpenKey((key) => key + 1);
+          setGatedAccessModelId(modelId);
+          setGatedAccessBannerId(modelId);
+          openInspector();
+          setStatus(`Set up Hugging Face access for ${gatedAccessFor(modelId)?.name ?? modelId}`);
+        } else {
+          setStatus(`Dropped ${nodeType} with ${modelId}`);
+        }
       });
       setModelBrowserOpen(false);
     },
-    [workflow, setWorkflow],
+    [workflow, setWorkflow, openInspector],
   );
 
   const handleMediaDrop = useCallback(
@@ -3095,6 +3221,38 @@ export default function App() {
           onPlaybackStarted={handlePlaybackStarted}
           onPlaybackFailed={handlePlaybackFailed}
         />
+        {gatedAccessBannerId && !gatedAccessModelId ? (
+          <div className="gated-access-banner" role="status">
+            <span>
+              {gatedAccessFor(gatedAccessBannerId)?.name ?? gatedAccessBannerId} needs Hugging Face access.
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setGatedAccessModelId(gatedAccessBannerId);
+                setGatedAccessOpenKey((key) => key + 1);
+              }}
+            >
+              Continue setup
+            </button>
+          </div>
+        ) : null}
+        {gatedAccessModelId ? (
+          <GatedModelAccessGuide
+            modelId={gatedAccessModelId}
+            reason={gatedAccessReason}
+            openKey={gatedAccessOpenKey}
+            forceOpen
+            docked
+            onClose={() => setGatedAccessModelId(null)}
+            onReady={() => {
+              setGatedAccessBannerId(null);
+              setGatedAccessReason(null);
+              setStatus("Ready — Render, then Play the cached preview");
+            }}
+            onOpenSettings={openStudioSettings}
+          />
+        ) : null}
         <ModelBrowser
           open={modelBrowserOpen}
           onClose={() => {

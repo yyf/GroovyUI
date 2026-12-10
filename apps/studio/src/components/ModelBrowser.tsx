@@ -23,6 +23,7 @@ import type {
   Workflow,
 } from "../types";
 import { CLAUDE_UX_ENABLED } from "../claudeFeatures";
+import { gatedAccessFor } from "../gatedModelAccess";
 import { PLAN_LLM_OPTIONS, type PlanLlmModelId } from "../planLlmOptions";
 import {
   buildModelRequestIssueUrl,
@@ -811,6 +812,13 @@ export default function ModelBrowser({
       </button>
     ) : null;
 
+    const gatedUseButton =
+      filterNodeType && gatedAccessFor(model.id) ? (
+        <button type="button" onClick={() => onSelectModel?.(model.id)}>
+          Use model
+        </button>
+      ) : null;
+
     if (readyForUse) {
       return (
         <>
@@ -844,6 +852,7 @@ export default function ModelBrowser({
         </button>
       ) : (
         <>
+          {gatedUseButton}
           <button type="button" onClick={() => void handleInstall(model.id)}>
             {setupLabel}
           </button>
@@ -855,6 +864,7 @@ export default function ModelBrowser({
     if (status === "failed" || status === "cancelled") {
       return (
         <>
+          {gatedUseButton}
           <button type="button" disabled={isInstalling} onClick={() => void handleInstall(model.id)}>
             Retry install
           </button>
@@ -867,13 +877,19 @@ export default function ModelBrowser({
     }
 
     return isInstalling ? (
-      <button type="button" onClick={() => handleCancelInstall(model.id)}>
-        {status === "cancelling" ? "Cancelling…" : "Cancel install"}
-      </button>
+      <>
+        {gatedUseButton}
+        <button type="button" onClick={() => handleCancelInstall(model.id)}>
+          {status === "cancelling" ? "Cancelling…" : "Cancel install"}
+        </button>
+      </>
     ) : (
-      <button type="button" onClick={() => void handleInstall(model.id)}>
-        Install
-      </button>
+      <>
+        {gatedUseButton}
+        <button type="button" onClick={() => void handleInstall(model.id)}>
+          Install
+        </button>
+      </>
     );
   };
 
