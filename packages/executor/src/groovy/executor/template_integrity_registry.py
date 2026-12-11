@@ -158,13 +158,14 @@ TEMPLATE_OVERRIDES: dict[str, dict[str, Any]] = {
     "text-to-midi": {
         "fixture": "none",
         "sample_path": None,
-        "models": ("midi-llm",),
+        "models": ("midi-llm", "mrt2_small"),
         "required_outputs": (
             ("n-preview-midi", "MIDI"),
             ("n-save-midi", "STRING"),
             ("n-midi-log", "STRING"),
             ("n-preview-audio", "AUDIO"),
             ("n-save-audio", "STRING"),
+            ("n-preview-mrt", "AUDIO"),
         ),
     },
     "ace-step-1.5-sft": {

@@ -3,6 +3,8 @@
 Upstream is a live streaming model; GroovyUI uses fixed-length offline generation
 into cached PCM (patch-bay audition), not an in-editor live audio callback.
 
+MRT2 takes MIDI note conditioning and emits audio. It does not emit MIDI.
+
 Compatible with ``magenta-rt`` 3.x public exports:
 ``MagentaRTStdMlxfn``, ``MagentaRTMlx``, ``MagentaRTJax``.
 
@@ -229,32 +231,135 @@ def _as_planar(samples: np.ndarray) -> np.ndarray:
     return arr.T
 
 
+NOTE_OFF = 0
+NOTE_CONTINUATION = 1
+NOTE_ONSET = 2
+CFG_NOTES_FOLLOW = 2.4
+
+
+def midi_note_frames(
+    midi: object,
+    *,
+    frames: int,
+    fps: float = FRAMES_PER_SECOND,
+) -> tuple[list[list[int]], list[int] | None, float]:
+    """Turn a cached SMF into 25 Hz Magenta note tokens.
+
+    Returns ``(pianoroll_frames, drum_frames_or_none, duration_seconds)``.
+    Pitched notes use onset (2), continuation (1), and off (0). Drum-channel
+    notes drive the separate drums token when the file contains any.
+    """
+    from pathlib import Path
+
+    from pretty_midi import PrettyMIDI
+
+    path = getattr(midi, "path", None)
+    if not path or not Path(str(path)).is_file():
+        raise RuntimeError(
+            "Magenta RealTime 2 MIDI conditioning needs the cached MIDI file."
+        )
+    pm = PrettyMIDI(str(path))
+    duration = float(pm.get_end_time() or 0.0)
+    frame_count = max(1, int(frames))
+    notes = [[NOTE_OFF] * 128 for _ in range(frame_count)]
+    drums: list[int] | None = None
+    has_drums = any(inst.is_drum and inst.notes for inst in pm.instruments)
+    if has_drums:
+        drums = [0] * frame_count
+
+    frame_dur = 1.0 / float(fps)
+    for inst in pm.instruments:
+        for note in inst.notes:
+            pitch = int(note.pitch)
+            if pitch < 0 or pitch > 127:
+                continue
+            start = float(note.start)
+            end = float(note.end)
+            if end <= start:
+                continue
+            first = max(0, int(np.floor(start * fps)))
+            last = min(frame_count, int(np.ceil(end * fps)))
+            if inst.is_drum:
+                if drums is None:
+                    drums = [0] * frame_count
+                for frame in range(first, last):
+                    frame_start = frame * frame_dur
+                    frame_end = frame_start + frame_dur
+                    if start < frame_end and end > frame_start:
+                        drums[frame] = 1
+                continue
+            for frame in range(first, last):
+                frame_start = frame * frame_dur
+                frame_end = frame_start + frame_dur
+                if not (start < frame_end and end > frame_start):
+                    continue
+                onset = frame_start <= start < frame_end
+                notes[frame][pitch] = NOTE_ONSET if onset else NOTE_CONTINUATION
+    return notes, drums, duration
+
+
 def generate_from_text(
     prompt: str,
     *,
     sample_rate: int,
     seconds_total: float = 4.0,
     seed: int | None = None,  # noqa: ARG001 — reserved; upstream API may ignore
+    midi: object | None = None,
 ) -> np.ndarray:
-    from magenta_rt.config import MUSICCOCA
+    from magenta_rt.config import DRUM_PIANOROLL, MUSICCOCA, PIANOROLL_WITH_ONSETS
 
     # Ensure path override before any magenta_rt path reads inside generate/load.
     configure_magenta_home()
     mrt, _backend = _load_system()
     style = mrt.embed_style(prompt or "ambient instrumental pads", use_mapper=True)
     duration = float(np.clip(seconds_total, 1.0, MAX_SECONDS))
+    note_frames: list[list[int]] | None = None
+    drum_frames: list[int] | None = None
+    if midi is not None and int(getattr(midi, "frame_count", 0) or 0) > 0:
+        preview_frames = max(1, int(round(MAX_SECONDS * FRAMES_PER_SECOND)))
+        note_frames, drum_frames, _midi_duration = midi_note_frames(
+            midi, frames=preview_frames
+        )
+        # Keep the GenerateAudio seconds_total length; MIDI only supplies notes.
+        duration = float(np.clip(duration, 1.0, MAX_SECONDS))
     frames_needed = max(1, int(round(duration * FRAMES_PER_SECOND)))
+    if note_frames is not None and len(note_frames) < frames_needed:
+        pad = frames_needed - len(note_frames)
+        note_frames = note_frames + [[NOTE_OFF] * 128 for _ in range(pad)]
+        if drum_frames is not None:
+            drum_frames = drum_frames + [0] * pad
 
     chunks: list[np.ndarray] = []
     state = None
     generated = 0
     while generated < frames_needed:
-        n_frames = min(CHUNK_FRAMES, frames_needed - generated)
-        wav, state = mrt.generate(
-            conditioning={MUSICCOCA.key: style},
-            frames=int(n_frames),
-            state=state,
-        )
+        conditioning: dict = {MUSICCOCA.key: style}
+        cfg_scales = None
+        if note_frames is None:
+            n_frames = min(CHUNK_FRAMES, frames_needed - generated)
+        else:
+            notes = note_frames[generated]
+            drums = None if drum_frames is None else drum_frames[generated]
+            n_frames = 1
+            while generated + n_frames < frames_needed:
+                nxt = generated + n_frames
+                same_notes = note_frames[nxt] == notes
+                same_drums = drum_frames is None or drum_frames[nxt] == drums
+                if not (same_notes and same_drums):
+                    break
+                n_frames += 1
+            conditioning[PIANOROLL_WITH_ONSETS.key] = list(notes)
+            if drums is not None:
+                conditioning[DRUM_PIANOROLL.key] = [int(drums)]
+            cfg_scales = {"notes": CFG_NOTES_FOLLOW}
+        kwargs: dict = {
+            "conditioning": conditioning,
+            "frames": int(n_frames),
+            "state": state,
+        }
+        if cfg_scales is not None:
+            kwargs["cfg_scales"] = cfg_scales
+        wav, state = mrt.generate(**kwargs)
         samples = getattr(wav, "samples", None)
         if samples is None:
             raise RuntimeError("Magenta RT generate() returned no waveform samples")

@@ -2019,6 +2019,7 @@ def generate_audio_waveform(
             sample_rate=sample_rate,
             seconds_total=seconds_total,
             seed=seed,
+            midi=midi,
         )
 
     if inference_stub_enabled():

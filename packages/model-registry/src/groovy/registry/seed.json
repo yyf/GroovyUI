@@ -2445,7 +2445,7 @@
       "status": "published",
       "trust": "verified",
       "name": "Magenta RealTime 2 Small",
-      "description": "Google DeepMind Magenta RealTime 2 small (~230M) for steered instrumental music. Text style prompt → stereo 48 kHz. Apple Silicon MLX primary (offline chunked render in GroovyUI — not a live studio engine). Try from Text to Music by swapping GenerateAudio model to mrt2_small. Code Apache-2.0; weights CC-BY-4.0 (attribution required). Install pulls magenta-rt[mlx]; first Real render auto-downloads MusicCoCa / SpectroStream / mrt2_small into .groovy/models/mrt2_small.",
+      "description": "Google DeepMind Magenta RealTime 2 small (~230M) for steered instrumental music. Text style prompt → stereo 48 kHz. Apple Silicon MLX primary (offline chunked render in GroovyUI — not a live studio engine). Try from Text to Music by swapping GenerateAudio model to mrt2_small, or from Text to MIDI where midi-llm MIDI feeds GenerateAudio (mrt2_small). Code Apache-2.0; weights CC-BY-4.0 (attribution required). Install pulls magenta-rt[mlx]; first Real render auto-downloads MusicCoCa / SpectroStream / mrt2_small into .groovy/models/mrt2_small.",
       "task_types": [
         "music-generation",
         "generation"

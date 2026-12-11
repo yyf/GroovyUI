@@ -149,8 +149,8 @@ const PUBLIC_TEMPLATE_LICENSE_ROWS: TemplateLicenseRow[] = [
   {
     id: "text-to-midi",
     title: "Text to MIDI",
-    models: "midi-llm (+ SynthMidi DSP, no HF audio model)",
-    licenses: "midi-llm: Llama 3.2 Community; SynthMidi: pretty_midi DSP (no model weights)",
+    models: "midi-llm (+ SynthMidi DSP); GenerateAudio mrt2_small",
+    licenses: "midi-llm: Llama 3.2 Community; SynthMidi: pretty_midi DSP (no model weights); mrt2_small: CC-BY-4.0 (attribute Magenta RealTime / Google DeepMind)",
     impact: "Med",
     cluster: "Generate MIDI",
     commercial: "Safe",

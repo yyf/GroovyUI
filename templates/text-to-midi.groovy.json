@@ -5,7 +5,7 @@
   "metadata": {
     "title": "Text to MIDI",
     "author": "groovy",
-    "description": "Text → MIDI (midi-llm) → PreviewMidi / SaveMidi, plus SynthMidi (pretty_midi DSP) → Normalize → Preview/SaveAudio. No MusicGen — commercially clear render path. Install midi-llm (Mac MPS) before real Render; path demo: midi-gen.",
+    "description": "Text → MIDI (midi-llm) → PreviewMidi / SaveMidi, plus SynthMidi (pretty_midi DSP) → Normalize → Preview/SaveAudio. GenerateMidi MIDI also feeds GenerateAudio (mrt2_small, Magenta RealTime 2 Small) → PreviewAudio. Magenta takes MIDI notes and renders audio. Browse GenerateMidi for MIDI models; Browse GenerateAudio to pick mrt2_small. Install midi-llm (Mac MPS) and mrt2_small (MLX) before real Render; path demo: midi-gen.",
     "tags": [
       "starter",
       "featured",
@@ -13,10 +13,12 @@
       "text-to-midi",
       "midi",
       "symbolic",
-      "synth"
+      "synth",
+      "magenta",
+      "mrt2"
     ],
     "created_at": "2026-11-19T00:00:00Z",
-    "modified_at": "2026-11-19T19:30:00Z"
+    "modified_at": "2026-12-11T00:00:00Z"
   },
   "nodes": [
     {
@@ -24,7 +26,7 @@
       "type": "Note",
       "pos": { "x": 0, "y": 360.0 },
       "widgets": {
-        "text": "Text → MIDI (+ DSP audio)\nPrompt → GenerateMidi → PreviewMidi → SaveMidi\nGenerateMidi → SynthMidi (pretty_midi) → Normalize → Preview/Save\nGenerateMidi.log → SaveGenerateLog\nReal MIDI: midi-llm (Mac MPS) · path demo: midi-gen\nPlay = cached audition, not live inference"
+        "text": "Text → MIDI (+ DSP audio)\nPrompt → GenerateMidi → PreviewMidi → SaveMidi\nGenerateMidi → SynthMidi (pretty_midi) → Normalize → Preview/Save\nGenerateMidi.log → SaveGenerateLog\nReal MIDI: midi-llm (Mac MPS) · path demo: midi-gen\nMagenta: GenerateMidi MIDI → GenerateAudio (mrt2_small) → PreviewAudio\nBrowse on GenerateMidi lists midi-llm / midi-gen. Browse on GenerateAudio lists mrt2_small.\nPlay = cached audition, not live inference"
       }
     },
     {
@@ -32,7 +34,7 @@
       "type": "Prompt",
       "pos": { "x": 0, "y": 40.0 },
       "widgets": {
-        "text": "30-second experimental IDM piano piece with Bohlen-Pierce microtonality, glitchy repetitions, fragmented arpeggios, irregular rhythms, and angular melodies. Notes 0-127 only.",
+        "text": "A 10-second Bohlen–Pierce piano piece in 13 equal steps per tritave, with non-octave harmony, experimental IDM, glitchy repetitions, fragmented arpeggios, irregular rhythms, and angular melodies. MIDI notes 0-127 only.",
         "language": "en"
       }
     },
@@ -42,11 +44,11 @@
       "pos": { "x": 280, "y": 40.0 },
       "widgets": {
         "model": "midi-llm",
-        "prompt": "30-second experimental IDM piano piece with Bohlen-Pierce microtonality, glitchy repetitions, fragmented arpeggios, irregular rhythms, and angular melodies. Notes 0-127 only.",
+        "prompt": "A 10-second Bohlen–Pierce piano piece in 13 equal steps per tritave, with non-octave harmony, experimental IDM, glitchy repetitions, fragmented arpeggios, irregular rhythms, and angular melodies. MIDI notes 0-127 only.",
         "max_tokens": 1024,
         "temperature": 1.0,
         "top_p": 0.98,
-        "duration": 30.0,
+        "duration": 10.0,
         "seed": 42
       }
     },
@@ -107,6 +109,23 @@
         "format": "wav",
         "bit_depth": "16"
       }
+    },
+    {
+      "id": "n-gen-audio",
+      "type": "GenerateAudio",
+      "pos": { "x": 560, "y": 520.0 },
+      "widgets": {
+        "model": "mrt2_small",
+        "prompt": "A 10-second Bohlen–Pierce piano piece in 13 equal steps per tritave, with non-octave harmony, experimental IDM, glitchy repetitions, fragmented arpeggios, irregular rhythms, and angular melodies. MIDI notes 0-127 only.",
+        "seconds_total": 10.0,
+        "seed": 42
+      }
+    },
+    {
+      "id": "n-preview-mrt",
+      "type": "PreviewAudio",
+      "pos": { "x": 840, "y": 520.0 },
+      "widgets": {}
     }
   ],
   "links": [
@@ -117,7 +136,10 @@
     { "id": "l-gen-synth", "from": ["n-gen-midi", 0], "to": ["n-synth-midi", 0], "type": "MIDI" },
     { "id": "l-synth-norm", "from": ["n-synth-midi", 0], "to": ["n-norm", 0], "type": "AUDIO" },
     { "id": "l-norm-preview", "from": ["n-norm", 0], "to": ["n-preview-audio", 0], "type": "AUDIO" },
-    { "id": "l-norm-save", "from": ["n-norm", 0], "to": ["n-save-audio", 0], "type": "AUDIO" }
+    { "id": "l-norm-save", "from": ["n-norm", 0], "to": ["n-save-audio", 0], "type": "AUDIO" },
+    { "id": "l-mrt-prompt", "from": ["n-midi-prompt", 0], "to": ["n-gen-audio", 0], "type": "TEXT" },
+    { "id": "l-mrt-midi", "from": ["n-gen-midi", 0], "to": ["n-gen-audio", 1], "type": "MIDI" },
+    { "id": "l-mrt-preview", "from": ["n-gen-audio", 0], "to": ["n-preview-mrt", 0], "type": "AUDIO" }
   ],
   "groups": [],
   "view": { "zoom": 1.0, "pan": { "x": 0, "y": 0 } }
