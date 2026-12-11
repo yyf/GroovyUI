@@ -114,18 +114,25 @@ def test_text_to_midi_template_stub(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     assert data["metadata"]["title"] == "Text to MIDI"
     assert path.as_posix().endswith("/templates/text-to-midi.groovy.json")
     prompt = next(node for node in data["nodes"] if node["id"] == "n-midi-prompt")
-    assert "Bohlen-Pierce microtonality" in prompt["widgets"]["text"]
-    assert "Notes 0-127 only" in prompt["widgets"]["text"]
+    assert prompt["widgets"]["text"].startswith("A 10-second Bohlen–Pierce")
+    assert "MIDI notes 0-127 only" in prompt["widgets"]["text"]
     gen = next(node for node in data["nodes"] if node["type"] == "GenerateMidi")
     assert gen["widgets"]["model"] == "midi-llm"
-    assert gen["widgets"]["duration"] == 30.0
+    assert gen["widgets"]["duration"] == 10.0
+    assert gen["widgets"]["prompt"] == prompt["widgets"]["text"]
     assert any(node["type"] == "PreviewMidi" for node in data["nodes"])
     assert any(node["type"] == "SaveMidi" for node in data["nodes"])
     assert any(node["type"] == "SaveGenerateLog" for node in data["nodes"])
     synth = next(node for node in data["nodes"] if node["type"] == "SynthMidi")
     assert synth["widgets"]["sample_rate"] == 48000
     assert any(node["type"] == "SaveAudio" for node in data["nodes"])
-    assert not any(node["type"] == "GenerateAudio" for node in data["nodes"])
+    mrt = next(node for node in data["nodes"] if node["id"] == "n-gen-audio")
+    assert mrt["type"] == "GenerateAudio"
+    assert mrt["widgets"]["model"] == "mrt2_small"
+    assert mrt["widgets"]["seconds_total"] == 10.0
+    assert mrt["widgets"]["prompt"] == prompt["widgets"]["text"]
+    assert "mrt2_small" in NODE_REGISTRY["GenerateAudio"].COMPATIBLE_MODELS
+    assert "mrt2_small" not in NODE_REGISTRY["GenerateMidi"].COMPATIBLE_MODELS
     assert not any(node["type"] == "MIDIToAudio" for node in data["nodes"])
     assert any(
         link["from"] == ["n-midi-prompt", 0] and link["to"] == ["n-gen-midi", 0] and link["type"] == "TEXT"
@@ -149,11 +156,21 @@ def test_text_to_midi_template_stub(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         and link["type"] == "GENERATE_LOG"
         for link in data["links"]
     ), "GenerateMidi.log must wire to SaveGenerateLog"
+    assert any(
+        link["from"] == ["n-gen-midi", 0] and link["to"] == ["n-gen-audio", 1] and link["type"] == "MIDI"
+        for link in data["links"]
+    ), "GenerateMidi MIDI must wire to GenerateAudio"
+    assert any(
+        link["from"] == ["n-gen-audio", 0] and link["to"] == ["n-preview-mrt", 0] and link["type"] == "AUDIO"
+        for link in data["links"]
+    )
+    assert not any(node["id"] == "n-save-mrt" for node in data["nodes"])
 
     workflow = Workflow.model_validate(data)
     assert validate_workflow(workflow, known_node_types=known_node_types()).valid
     registry = ModelRegistry(tmp_path)
     registry.installer.install("midi-llm")
+    registry.installer.install("mrt2_small")
     out = Executor(tmp_path).execute(
         workflow,
         target_nodes=[
@@ -162,6 +179,7 @@ def test_text_to_midi_template_stub(tmp_path: Path, monkeypatch: pytest.MonkeyPa
             "n-midi-log",
             "n-preview-audio",
             "n-save-audio",
+            "n-preview-mrt",
         ],
     )
     assert out.status == "completed", out.error
@@ -186,3 +204,5 @@ def test_text_to_midi_template_stub(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     if not audio_path.is_absolute():
         audio_path = tmp_path / audio_rel
     assert audio_path.is_file()
+    assert out.outputs["n-preview-mrt"]["type"] == "AUDIO"
+    assert out.outputs["n-gen-audio"]["type"] == "MULTI"
