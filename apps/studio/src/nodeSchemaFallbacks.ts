@@ -45,6 +45,30 @@ const NODE_WIDGET_FALLBACKS: Record<string, NodeWidgetSpec[]> = {
       description: "Fraction of clip for head/tail peak windows",
     },
   ],
+  Convolve: [
+    {
+      name: "wet",
+      type: "FLOAT",
+      default: 1,
+      min: 0,
+      max: 1,
+      description: "Dry/wet mix (0 = dry passthrough, 1 = fully convolved)",
+    },
+    {
+      name: "ir_gain",
+      type: "FLOAT",
+      default: 1,
+      min: 0,
+      max: 8,
+      description: "Gain applied to the IR before convolution",
+    },
+    {
+      name: "normalize_ir",
+      type: "STRING",
+      default: "peak",
+      description: "IR scale: peak, energy, or none",
+    },
+  ],
 };
 
 /** Output sockets when the API is on an older build (e.g. SeparateStems before four AUDIO outputs). */

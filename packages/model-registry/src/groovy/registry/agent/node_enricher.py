@@ -587,6 +587,59 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
             "edge_fraction": "Fraction of clip used for head/tail peak windows (L/R debug).",
         },
     },
+    "Convolve": {
+        "description": (
+            "Basic FIR / impulse-response convolver. Convolves AUDIO with an IR AUDIO inlet. "
+            "A mono IR is applied to every channel; matching layouts convolve pairwise. "
+            "Output length is audio + IR − 1 frames unless wet is 0."
+        ),
+        "inputs": {
+            "audio": "Dry AUDIO to filter.",
+            "ir": "Impulse response AUDIO. Resample first if the sample rate differs.",
+        },
+        "outputs": {"audio": "Convolved AUDIO including the FIR tail."},
+        "widgets": {
+            "wet": "Dry/wet mix. 0 bypasses convolution and keeps the dry length.",
+            "ir_gain": "Linear gain on the IR before convolution.",
+            "normalize_ir": "Scale IR by peak, energy, or leave raw (none).",
+        },
+    },
+    "Compressor": {
+        "description": (
+            "Offline feed-forward compressor. Linked peak detector across channels; "
+            "attack/release follow the envelope, then ratio above threshold."
+        ),
+        "inputs": {"audio": "AUDIO to compress."},
+        "outputs": {"audio": "Compressed AUDIO, same length and layout."},
+        "widgets": {
+            "threshold_db": "Level where gain reduction starts (dBFS).",
+            "ratio": "Compression ratio (1 = no reduction).",
+            "attack_ms": "How quickly the detector rises.",
+            "release_ms": "How quickly the detector falls.",
+            "makeup_db": "Gain added after compression.",
+        },
+    },
+    "Limiter": {
+        "description": "Offline peak limiter. Holds the linked peak under a dBFS ceiling.",
+        "inputs": {"audio": "AUDIO to limit."},
+        "outputs": {"audio": "Limited AUDIO, same length and layout."},
+        "widgets": {
+            "ceiling_db": "Maximum output peak (dBFS).",
+            "attack_ms": "How quickly the detector rises.",
+            "release_ms": "How quickly the detector falls.",
+        },
+    },
+    "Gate": {
+        "description": "Offline noise gate. Linked detector; signal below threshold is attenuated by range.",
+        "inputs": {"audio": "AUDIO to gate."},
+        "outputs": {"audio": "Gated AUDIO, same length and layout."},
+        "widgets": {
+            "threshold_db": "Open the gate at or above this level (dBFS).",
+            "range_db": "Attenuation when the gate is closed (dB, typically negative).",
+            "attack_ms": "How quickly the gate opens.",
+            "release_ms": "How quickly the gate closes.",
+        },
+    },
     "Normalize": {
         "description": "Adjust loudness to a target LUFS and peak ceiling.",
         "widgets": {

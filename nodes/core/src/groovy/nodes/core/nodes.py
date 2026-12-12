@@ -72,6 +72,7 @@ def register_all() -> None:
         Resample,
         Trim,
         Mix,
+        Convolve,
         Pan,
         Normalize,
         PreviewAudio,
@@ -1457,6 +1458,117 @@ class Mix(GroovyNode):
             a.sample_rate,
             source_node_type="Mix",
             channel_layout=a.channel_layout,
+        )
+        self._ctx.cache.write_audio(buffer, mixed)
+        return (buffer,)
+
+
+def _normalize_ir(ir: np.ndarray, mode: str) -> np.ndarray:
+    mode = str(mode or "peak").strip().lower()
+    if mode in {"", "none", "off"}:
+        return ir
+    peak = float(np.max(np.abs(ir))) if ir.size else 0.0
+    if mode == "peak":
+        if peak <= 1e-12:
+            return ir
+        return ir / peak
+    if mode == "energy":
+        energy = float(np.sqrt(np.sum(np.square(ir, dtype=np.float64))))
+        if energy <= 1e-12:
+            return ir
+        return ir / energy
+    raise ValueError("normalize_ir must be none, peak, or energy")
+
+
+@register_node
+class Convolve(GroovyNode):
+    """Basic FIR / impulse-response convolver.
+
+    Convolves ``audio`` with an IR buffer. A mono IR is applied to every channel;
+    matching channel counts convolve pairwise. Output includes the FIR tail
+    (``len(audio) + len(IR) - 1`` frames) unless ``wet`` is 0.
+    """
+
+    CATEGORY = "GroovyUI/Core"
+    DURATION_LOCKED = False
+    RETURN_TYPES = ("AUDIO",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"audio": ("AUDIO",), "ir": ("AUDIO",)},
+            "optional": {
+                "wet": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0}),
+                "ir_gain": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 8.0}),
+                "normalize_ir": (
+                    "STRING",
+                    {"default": "peak", "choices": ["peak", "energy", "none"]},
+                ),
+            },
+        }
+
+    def run(
+        self,
+        audio: AudioBuffer,
+        ir: AudioBuffer,
+        wet: float = 1.0,
+        ir_gain: float = 1.0,
+        normalize_ir: str = "peak",
+        **kwargs,
+    ) -> tuple[AudioBuffer]:
+        if not self._ctx:
+            raise RuntimeError("Node context not bound")
+        wet = float(np.clip(kwargs.get("wet", wet), 0.0, 1.0))
+        ir_gain = float(kwargs.get("ir_gain", ir_gain))
+        normalize_ir = str(kwargs.get("normalize_ir", normalize_ir))
+        _, pcm = self._ctx.cache.load_audio(audio.id)
+        _, ir_pcm = self._ctx.cache.load_audio(ir.id)
+        if audio.sample_rate != ir.sample_rate:
+            raise ValueError("Sample rate mismatch — insert Resample node on the IR")
+        if pcm.shape[1] <= 0 or ir_pcm.shape[1] <= 0:
+            raise ValueError("Convolve needs a non-empty audio buffer and IR")
+        ir_channels = int(ir_pcm.shape[0])
+        audio_channels = int(pcm.shape[0])
+        if ir_channels not in {1, audio_channels}:
+            raise ValueError("IR channel count must be 1 or match the audio layout")
+
+        if wet <= 0.0:
+            dry = np.array(pcm, dtype=np.float32, copy=True)
+            buffer = AudioBuffer.from_planar(
+                dry,
+                audio.sample_rate,
+                source_node_type="Convolve",
+                channel_layout=audio.channel_layout,
+            )
+            inherit_format_meta(buffer, audio)
+            self._ctx.cache.write_audio(buffer, dry)
+            return (buffer,)
+
+        kernels = _normalize_ir(np.asarray(ir_pcm, dtype=np.float32), normalize_ir) * ir_gain
+        frames = int(pcm.shape[1] + ir_pcm.shape[1] - 1)
+        wet_pcm = np.zeros((audio_channels, frames), dtype=np.float32)
+        for ch in range(audio_channels):
+            kernel = kernels[0] if ir_channels == 1 else kernels[ch]
+            wet_pcm[ch] = signal.fftconvolve(pcm[ch], kernel, mode="full").astype(np.float32)
+
+        dry = np.pad(np.asarray(pcm, dtype=np.float32), ((0, 0), (0, frames - pcm.shape[1])))
+        mixed = ((1.0 - wet) * dry + wet * wet_pcm).astype(np.float32)
+        buffer = AudioBuffer.from_planar(
+            mixed,
+            audio.sample_rate,
+            source_node_type="Convolve",
+            channel_layout=audio.channel_layout,
+        )
+        inherit_format_meta(
+            buffer,
+            audio,
+            encoding_scheme="FIR/IR convolution",
+            spatial_meta={
+                **dict(getattr(audio, "spatial_meta", None) or {}),
+                "convolve_wet": wet,
+                "convolve_ir_gain": ir_gain,
+                "convolve_normalize_ir": normalize_ir,
+            },
         )
         self._ctx.cache.write_audio(buffer, mixed)
         return (buffer,)

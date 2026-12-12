@@ -1184,6 +1184,13 @@ const NODE_SOCKET_FALLBACKS: Record<
       { name: "levels", type: "TEXT", slot: 1 },
     ],
   },
+  Convolve: {
+    inputs: [
+      { name: "audio", type: "AUDIO", slot: 0 },
+      { name: "ir", type: "AUDIO", slot: 1 },
+    ],
+    outputs: [{ name: "audio", type: "AUDIO", slot: 0 }],
+  },
   // Keep IMAGE↔GenerateVideo edges attachable before schema fetch (text-to-video template).
   LoadImage: {
     inputs: [],
@@ -2906,6 +2913,16 @@ export function estimateNodeSize(node: WorkflowNode): { width: number; height: n
     case "Meter":
       width = 220;
       height = 110;
+      break;
+    case "Convolve":
+      width = 220;
+      height = 130;
+      break;
+    case "Compressor":
+    case "Limiter":
+    case "Gate":
+      width = 220;
+      height = 140;
       break;
     case "SeparateStems":
       width = 220;

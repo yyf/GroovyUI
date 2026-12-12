@@ -3017,6 +3017,24 @@ function widgetLabel(name: string, nodeType: string): string {
     if (name === "target_sample_rate") return "Target sample rate (Hz)";
     if (name === "quality") return "Quality";
   }
+  if (nodeType === "Convolve") {
+    if (name === "wet") return "Wet";
+    if (name === "ir_gain") return "IR gain";
+    if (name === "normalize_ir") return "Normalize IR";
+  }
+  if (nodeType === "Meter") {
+    if (name === "layout") return "Layout";
+    if (name === "edge_fraction") return "Head/tail window";
+  }
+  if (nodeType === "Compressor" || nodeType === "Limiter" || nodeType === "Gate") {
+    if (name === "threshold_db") return "Threshold (dB)";
+    if (name === "ratio") return "Ratio";
+    if (name === "attack_ms") return "Attack (ms)";
+    if (name === "release_ms") return "Release (ms)";
+    if (name === "makeup_db") return "Makeup (dB)";
+    if (name === "ceiling_db") return "Ceiling (dB)";
+    if (name === "range_db") return "Range (dB)";
+  }
   if (GENERATIVE_NODE_TYPES.has(nodeType)) {
     if (name === "prompt" || (name === "text" && nodeType !== "SingFromMIDI")) return "Prompt";
     if (name === "text" && nodeType === "SingFromMIDI") return "Lyrics";

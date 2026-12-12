@@ -769,6 +769,109 @@ const PATCH_RECIPES: Record<string, PatchRecipe> = {
     ],
     links: [link("l1", "n1", "n2", "AUDIO"), link("l2", "n2", "n3", "AUDIO", 0, 0)],
   },
+  Compressor: {
+    title: "Compressor",
+    description: "Oscillator → compressor (threshold / ratio / attack / release) → Preview.",
+    focusNodeId: "n2",
+    nodes: [
+      {
+        id: "n1",
+        type: "Oscillator",
+        x: 0,
+        widgets: {
+          waveform: "sine",
+          frequency_hz: 220,
+          amplitude_default: 0.8,
+          duration_sec: 0.35,
+          sample_rate: 48000,
+        },
+      },
+      {
+        id: "n2",
+        type: "Compressor",
+        x: 260,
+        widgets: { threshold_db: -18, ratio: 4, attack_ms: 10, release_ms: 80, makeup_db: 0 },
+      },
+      preview("n3", 520),
+    ],
+    links: [link("l1", "n1", "n2", "AUDIO"), link("l2", "n2", "n3", "AUDIO")],
+  },
+  Limiter: {
+    title: "Limiter",
+    description: "Oscillator → peak limiter with a dBFS ceiling → Preview.",
+    focusNodeId: "n2",
+    nodes: [
+      {
+        id: "n1",
+        type: "Oscillator",
+        x: 0,
+        widgets: {
+          waveform: "sine",
+          frequency_hz: 220,
+          amplitude_default: 0.95,
+          duration_sec: 0.35,
+          sample_rate: 48000,
+        },
+      },
+      {
+        id: "n2",
+        type: "Limiter",
+        x: 260,
+        widgets: { ceiling_db: -1, attack_ms: 1, release_ms: 50 },
+      },
+      preview("n3", 520),
+    ],
+    links: [link("l1", "n1", "n2", "AUDIO"), link("l2", "n2", "n3", "AUDIO")],
+  },
+  Gate: {
+    title: "Gate",
+    description: "Oscillator → noise gate (threshold / range / attack / release) → Preview.",
+    focusNodeId: "n2",
+    nodes: [
+      {
+        id: "n1",
+        type: "Oscillator",
+        x: 0,
+        widgets: {
+          waveform: "sine",
+          frequency_hz: 220,
+          amplitude_default: 0.5,
+          duration_sec: 0.35,
+          sample_rate: 48000,
+        },
+      },
+      {
+        id: "n2",
+        type: "Gate",
+        x: 260,
+        widgets: { threshold_db: -24, range_db: -80, attack_ms: 5, release_ms: 50 },
+      },
+      preview("n3", 520),
+    ],
+    links: [link("l1", "n1", "n2", "AUDIO"), link("l2", "n2", "n3", "AUDIO")],
+  },
+  Convolve: {
+    title: "Convolve",
+    description:
+      "FIR / IR convolution. Wire a dry clip and an impulse response; output includes the tail. Peak-normalize the IR by default.",
+    focusNodeId: "n3",
+    nodes: [
+      load("n1", 0, 0),
+      load("n2", 0, 140),
+      {
+        id: "n3",
+        type: "Convolve",
+        x: 280,
+        widgets: { wet: 1, ir_gain: 1, normalize_ir: "peak" },
+      },
+      preview("n4", 540),
+    ],
+    links: [
+      link("l1", "n1", "n3", "AUDIO", 0, 0),
+      link("l2", "n2", "n3", "AUDIO", 0, 1),
+      link("l3", "n3", "n4", "AUDIO"),
+    ],
+  },
   AuthenticitySummary: {
     title: "Authenticity Summary",
     description: "Combine provenance and spoof checks.",
