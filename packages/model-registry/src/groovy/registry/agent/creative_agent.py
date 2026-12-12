@@ -91,6 +91,22 @@ _NODE_TYPE_ALIASES: dict[str, str] = {
     "v2a": "Video2Audio",
     "audioclip": "Trim",
     "resampleaudio": "Resample",
+    "convolve": "Convolve",
+    "convolution": "Convolve",
+    "fir": "Convolve",
+    "firfilter": "Convolve",
+    "irconvolve": "Convolve",
+    "impulse": "Convolve",
+    "levelmeter": "Meter",
+    "peakmeter": "Meter",
+    "meter": "Meter",
+    "compressor": "Compressor",
+    "compress": "Compressor",
+    "dynamics": "Compressor",
+    "limiter": "Limiter",
+    "peaklimit": "Limiter",
+    "gate": "Gate",
+    "noisegate": "Gate",
 }
 
 

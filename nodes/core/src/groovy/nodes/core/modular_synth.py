@@ -45,6 +45,9 @@ def register_modular_synth() -> None:
         AutomationToMIDI,
         ScanProcessor,
         EnvelopeFollower,
+        Compressor,
+        Limiter,
+        Gate,
     )
 
 
@@ -1175,3 +1178,229 @@ class AutomationToMIDI(GroovyNode):
         smf = smf_bytes_from_note_events(events, sample_rate=int(cv.sample_rate))
         write_midi_events_meta(self._ctx.cache, midi, events, midi_bytes=smf)
         return (midi,)
+
+
+def _db_to_lin(db: float) -> float:
+    return float(10.0 ** (float(db) / 20.0))
+
+
+def _linked_peak(pcm: np.ndarray) -> np.ndarray:
+    arr = np.asarray(pcm, dtype=np.float64)
+    if arr.ndim == 1:
+        return np.abs(arr)
+    return np.max(np.abs(arr), axis=0)
+
+
+def compressor_gain(
+    envelope: np.ndarray,
+    *,
+    threshold_db: float,
+    ratio: float,
+    makeup_db: float,
+) -> np.ndarray:
+    """Feed-forward compressor gain from a non-negative envelope."""
+    env = np.maximum(np.asarray(envelope, dtype=np.float64), 1e-12)
+    ratio = max(1.0, float(ratio))
+    level_db = 20.0 * np.log10(env)
+    over = np.maximum(0.0, level_db - float(threshold_db))
+    gain_db = -over * (1.0 - 1.0 / ratio) + float(makeup_db)
+    return np.power(10.0, gain_db / 20.0)
+
+
+def limiter_gain(envelope: np.ndarray, *, ceiling_db: float) -> np.ndarray:
+    ceiling = max(_db_to_lin(ceiling_db), 1e-12)
+    env = np.maximum(np.asarray(envelope, dtype=np.float64), 1e-12)
+    return np.minimum(1.0, ceiling / env)
+
+
+def gate_target_gain(
+    envelope: np.ndarray,
+    *,
+    threshold_db: float,
+    range_db: float,
+) -> np.ndarray:
+    thresh = _db_to_lin(threshold_db)
+    closed = _db_to_lin(min(0.0, float(range_db)))
+    env = np.asarray(envelope, dtype=np.float64)
+    return np.where(env >= thresh, 1.0, closed).astype(np.float64)
+
+
+def smooth_gain(
+    target: np.ndarray,
+    *,
+    sample_rate: int,
+    attack_ms: float,
+    release_ms: float,
+) -> np.ndarray:
+    """One-pole smoother: attack when opening, release when closing."""
+    x = np.asarray(target, dtype=np.float64).reshape(-1)
+    n = int(x.size)
+    if n < 1:
+        return np.zeros(0, dtype=np.float64)
+    sr = max(1, int(sample_rate))
+    atk = max(0.05, float(attack_ms)) * 0.001
+    rel = max(0.05, float(release_ms)) * 0.001
+    ca = float(np.exp(-1.0 / max(1.0, atk * sr)))
+    cr = float(np.exp(-1.0 / max(1.0, rel * sr)))
+    out = np.empty(n, dtype=np.float64)
+    gain = float(x[0])
+    for i in range(n):
+        sample = float(x[i])
+        c = ca if sample > gain else cr
+        gain = c * gain + (1.0 - c) * sample
+        out[i] = gain
+    return out
+
+
+def _apply_dynamics_gain(pcm: np.ndarray, gain: np.ndarray) -> np.ndarray:
+    return np.asarray(pcm, dtype=np.float64) * np.asarray(gain, dtype=np.float64).reshape(1, -1)
+
+
+@register_node
+class Compressor(GroovyNode):
+    """Offline feed-forward compressor. Linked peak detector across channels."""
+
+    CATEGORY = "GroovyUI/Core"
+    PROVENANCE_PASSTHROUGH = True
+    RETURN_TYPES = ("AUDIO",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"audio": ("AUDIO",)},
+            "optional": {
+                "threshold_db": ("FLOAT", {"default": -18.0, "min": -60.0, "max": 0.0}),
+                "ratio": ("FLOAT", {"default": 4.0, "min": 1.0, "max": 40.0}),
+                "attack_ms": ("FLOAT", {"default": 10.0, "min": 0.1, "max": 500.0}),
+                "release_ms": ("FLOAT", {"default": 80.0, "min": 1.0, "max": 2000.0}),
+                "makeup_db": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 24.0}),
+            },
+        }
+
+    def run(self, audio: AudioBuffer, **kwargs) -> tuple[AudioBuffer]:
+        if not self._ctx:
+            raise RuntimeError("Node context not bound")
+        _, pcm = self._ctx.cache.load_audio(audio.id)
+        env = follow_envelope(
+            _linked_peak(pcm),
+            sample_rate=int(audio.sample_rate) or 48000,
+            attack_ms=float(kwargs.get("attack_ms", 10.0)),
+            release_ms=float(kwargs.get("release_ms", 80.0)),
+        )
+        gain = compressor_gain(
+            env,
+            threshold_db=float(kwargs.get("threshold_db", -18.0)),
+            ratio=float(kwargs.get("ratio", 4.0)),
+            makeup_db=float(kwargs.get("makeup_db", 0.0)),
+        )
+        out = _apply_dynamics_gain(pcm, gain)
+        return (
+            _write_audio(
+                self._ctx,
+                out,
+                audio.sample_rate,
+                source="Compressor",
+                channel_layout=audio.channel_layout,
+                inherit_from=audio,
+            ),
+        )
+
+
+@register_node
+class Limiter(GroovyNode):
+    """Offline peak limiter. Linked detector; no lookahead."""
+
+    CATEGORY = "GroovyUI/Core"
+    PROVENANCE_PASSTHROUGH = True
+    RETURN_TYPES = ("AUDIO",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"audio": ("AUDIO",)},
+            "optional": {
+                "ceiling_db": ("FLOAT", {"default": -1.0, "min": -24.0, "max": 0.0}),
+                "attack_ms": ("FLOAT", {"default": 1.0, "min": 0.1, "max": 100.0}),
+                "release_ms": ("FLOAT", {"default": 50.0, "min": 1.0, "max": 2000.0}),
+            },
+        }
+
+    def run(self, audio: AudioBuffer, **kwargs) -> tuple[AudioBuffer]:
+        if not self._ctx:
+            raise RuntimeError("Node context not bound")
+        _, pcm = self._ctx.cache.load_audio(audio.id)
+        peak = _linked_peak(pcm)
+        env = follow_envelope(
+            peak,
+            sample_rate=int(audio.sample_rate) or 48000,
+            attack_ms=float(kwargs.get("attack_ms", 1.0)),
+            release_ms=float(kwargs.get("release_ms", 50.0)),
+        )
+        # Instantaneous peak keeps the hop from overshooting the ceiling while
+        # the follower is still rising — a no-lookahead peak limiter.
+        gain = limiter_gain(np.maximum(env, peak), ceiling_db=float(kwargs.get("ceiling_db", -1.0)))
+        out = _apply_dynamics_gain(pcm, gain)
+        return (
+            _write_audio(
+                self._ctx,
+                out,
+                audio.sample_rate,
+                source="Limiter",
+                channel_layout=audio.channel_layout,
+                inherit_from=audio,
+            ),
+        )
+
+
+@register_node
+class Gate(GroovyNode):
+    """Offline noise gate. Linked detector; closed range is attenuation in dB."""
+
+    CATEGORY = "GroovyUI/Core"
+    PROVENANCE_PASSTHROUGH = True
+    RETURN_TYPES = ("AUDIO",)
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {
+            "required": {"audio": ("AUDIO",)},
+            "optional": {
+                "threshold_db": ("FLOAT", {"default": -40.0, "min": -80.0, "max": 0.0}),
+                "range_db": ("FLOAT", {"default": -80.0, "min": -96.0, "max": 0.0}),
+                "attack_ms": ("FLOAT", {"default": 5.0, "min": 0.1, "max": 500.0}),
+                "release_ms": ("FLOAT", {"default": 50.0, "min": 1.0, "max": 2000.0}),
+            },
+        }
+
+    def run(self, audio: AudioBuffer, **kwargs) -> tuple[AudioBuffer]:
+        if not self._ctx:
+            raise RuntimeError("Node context not bound")
+        _, pcm = self._ctx.cache.load_audio(audio.id)
+        env = follow_envelope(
+            _linked_peak(pcm),
+            sample_rate=int(audio.sample_rate) or 48000,
+            attack_ms=float(kwargs.get("attack_ms", 5.0)),
+            release_ms=float(kwargs.get("release_ms", 50.0)),
+        )
+        target = gate_target_gain(
+            env,
+            threshold_db=float(kwargs.get("threshold_db", -40.0)),
+            range_db=float(kwargs.get("range_db", -80.0)),
+        )
+        gain = smooth_gain(
+            target,
+            sample_rate=int(audio.sample_rate) or 48000,
+            attack_ms=float(kwargs.get("attack_ms", 5.0)),
+            release_ms=float(kwargs.get("release_ms", 50.0)),
+        )
+        out = _apply_dynamics_gain(pcm, gain)
+        return (
+            _write_audio(
+                self._ctx,
+                out,
+                audio.sample_rate,
+                source="Gate",
+                channel_layout=audio.channel_layout,
+                inherit_from=audio,
+            ),
+        )

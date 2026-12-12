@@ -117,7 +117,15 @@ const AUTHENTICITY = new Set([
   "DetectWatermark",
 ]);
 
-const CORE_DSP_EXTRA = new Set(["VerifySamples", "Meter"]);
+const CORE_DSP_EXTRA = new Set([
+  "VerifySamples",
+  "Meter",
+  "Resample",
+  "Convolve",
+  "Compressor",
+  "Limiter",
+  "Gate",
+]);
 
 /** Create audio from text / MIDI / prompts (sources). */
 const AI_GENERATE = new Set([

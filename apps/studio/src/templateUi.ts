@@ -224,13 +224,17 @@ export const STANDARD_MODE_NODE_TYPES = [
   "LoadImage",
   "LoadVideo",
   "MuxVideo",
+  "Meter",
   "Normalize",
   "Note",
+  "Oscillator",
+  "Convolve",
   "PreviewAudio",
   "PreviewImage",
   "PreviewMidi",
   "PreviewVideo",
   "Prompt",
+  "Resample",
   "SaveAudio",
   "SaveGenerateLog",
   "SaveImage",
@@ -244,6 +248,9 @@ export const STANDARD_MODE_NODE_TYPES = [
   // Channel I/O (pair): visible in Core without studio-dev mode
   "ChannelMerge",
   "ChannelSplit",
+  "Compressor",
+  "Limiter",
+  "Gate",
 ] as const;
 
 /**

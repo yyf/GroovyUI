@@ -482,6 +482,58 @@
       "threshold"
     ]
   },
+  "Compressor": {
+    "inputs": [
+      {
+        "name": "audio",
+        "type": "AUDIO",
+        "optional": false,
+        "slot": 0
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output_0",
+        "type": "AUDIO",
+        "slot": 0
+      }
+    ],
+    "widgets": [
+      "threshold_db",
+      "ratio",
+      "attack_ms",
+      "release_ms",
+      "makeup_db"
+    ]
+  },
+  "Convolve": {
+    "inputs": [
+      {
+        "name": "audio",
+        "type": "AUDIO",
+        "optional": false,
+        "slot": 0
+      },
+      {
+        "name": "ir",
+        "type": "AUDIO",
+        "optional": false,
+        "slot": 1
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output_0",
+        "type": "AUDIO",
+        "slot": 0
+      }
+    ],
+    "widgets": [
+      "wet",
+      "ir_gain",
+      "normalize_ir"
+    ]
+  },
   "ControlCurve": {
     "inputs": [],
     "outputs": [
@@ -880,6 +932,29 @@
       "seed"
     ]
   },
+  "Gate": {
+    "inputs": [
+      {
+        "name": "audio",
+        "type": "AUDIO",
+        "optional": false,
+        "slot": 0
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output_0",
+        "type": "AUDIO",
+        "slot": 0
+      }
+    ],
+    "widgets": [
+      "threshold_db",
+      "range_db",
+      "attack_ms",
+      "release_ms"
+    ]
+  },
   "Granulate": {
     "inputs": [
       {
@@ -939,6 +1014,28 @@
       "wet_start",
       "wet_end",
       "seed"
+    ]
+  },
+  "Limiter": {
+    "inputs": [
+      {
+        "name": "audio",
+        "type": "AUDIO",
+        "optional": false,
+        "slot": 0
+      }
+    ],
+    "outputs": [
+      {
+        "name": "output_0",
+        "type": "AUDIO",
+        "slot": 0
+      }
+    ],
+    "widgets": [
+      "ceiling_db",
+      "attack_ms",
+      "release_ms"
     ]
   },
   "LFO": {
