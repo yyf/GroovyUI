@@ -1803,7 +1803,7 @@
       "status": "published",
       "trust": "verified",
       "name": "Stable Audio 3 Small SFX",
-      "description": "CPU/MPS-friendly Stable Audio 3 sound-effects generator (stabilityai/stable-audio-3-small-sfx, ~433M). Up to ~120s @ 44.1 kHz stereo; ~8 steps. Installs stable-audio-3 from GitHub. Community license + Gemma ToU — accept on HF and set a token. Non-commercial by default.",
+      "description": "CPU/MPS-friendly Stable Audio 3 sound-effects generator (stabilityai/stable-audio-3-small-sfx, ~433M). Up to ~120s @ 44.1 kHz stereo; ~8 steps. Swap onto GenerateAudio in Text to Music with a foley / ambience prompt. Installs stable-audio-3 from GitHub. Community license + Gemma ToU — accept on HF and set a token. Non-commercial by default.",
       "task_types": [
         "sfx",
         "generation"
