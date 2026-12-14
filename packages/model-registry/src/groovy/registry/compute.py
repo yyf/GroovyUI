@@ -38,6 +38,7 @@ _APPLE_IDS = frozenset(
         "ltx-2.3-q4",
         "ltx-2.5",
         "wan-2.2-ti2v-5b",
+        "z-image-turbo",
     }
 )
 

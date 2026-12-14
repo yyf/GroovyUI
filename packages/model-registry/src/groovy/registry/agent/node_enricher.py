@@ -53,6 +53,7 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
     "GenerateImage": {
         "description": (
             "Text-to-image for I2V / stills. Default flux-klein-4b (mflux Real on Mac); "
+            "swap z-image-turbo for photoreal stills and bilingual text; "
             "flux-image is the zero-weight path demo. Wire IMAGE into SwitchImage or PreviewImage."
         ),
         "inputs": {"text": "Optional prompt TEXT (else use the prompt widget)."},
@@ -61,7 +62,7 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
             "log": "GENERATE_LOG run metadata — wire SaveGenerateLog to export JSON.",
         },
         "widgets": {
-            "model": "Registry T2I model (flux-klein-4b Real, flux-image path demo).",
+            "model": "Registry T2I model (flux-klein-4b Real, z-image-turbo swap, flux-image path demo).",
             "prompt": "Fallback prompt when text inlet is unwired.",
             "width": "Output width (keep 512 on 32 GB Macs).",
             "height": "Output height (keep 512 on 32 GB Macs).",
