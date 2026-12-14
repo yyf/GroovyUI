@@ -784,7 +784,7 @@ class GenerateVideo(GroovyNode):
 
 @register_node
 class GenerateImage(GroovyNode):
-    """Text → IMAGE (local T2I). Default Real: flux-klein-4b / mflux; path demo: flux-image."""
+    """Text → IMAGE (local T2I). Default Real: flux-klein-4b / mflux; swap z-image-turbo; path demo: flux-image."""
 
     CATEGORY = "GroovyUI/AI"
     EXPORT_TIER = "OFFLINE_RENDER"
@@ -795,6 +795,7 @@ class GenerateImage(GroovyNode):
     PROVENANCE_CLASS = "ai_generated"
     COMPATIBLE_MODELS = [
         "flux-klein-4b",
+        "z-image-turbo",
         "flux-image",
     ]
     RETURN_TYPES = ("IMAGE", "GENERATE_LOG")
@@ -810,6 +811,7 @@ class GenerateImage(GroovyNode):
                         "default": "flux-klein-4b",
                         "description": (
                             "Text-to-image. Default flux-klein-4b (mflux FLUX.2 klein 4B, 8-bit). "
+                            "Swap z-image-turbo for photoreal / bilingual text (~9 steps, guidance 0). "
                             "Path demo without weights: flux-image."
                         ),
                     },

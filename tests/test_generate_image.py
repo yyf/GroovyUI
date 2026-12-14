@@ -23,6 +23,23 @@ def test_generate_image_registered() -> None:
     assert NODE_REGISTRY["GenerateImage"].OUTPUT_NAMES == ("image", "log")
     opt = NODE_REGISTRY["GenerateImage"].INPUT_TYPES()["optional"]
     assert opt["text"][0] == "TEXT"
+    assert "z-image-turbo" in NODE_REGISTRY["GenerateImage"].COMPATIBLE_MODELS
+    assert "flux-klein-4b" in NODE_REGISTRY["GenerateImage"].COMPATIBLE_MODELS
+
+
+def test_z_image_turbo_in_seed_catalog() -> None:
+    from groovy.registry.catalog import ModelCatalog
+
+    manifest = ModelCatalog().get("z-image-turbo")
+    assert manifest is not None
+    assert manifest.status == "published"
+    assert manifest.install.dev_stub is False
+    assert manifest.hf_repo == "Tongyi-MAI/Z-Image-Turbo"
+    assert manifest.license.spdx == "Apache-2.0"
+    assert manifest.license.commercial_ok is True
+    assert "GenerateImage" in manifest.compatible_nodes
+    steps = next(p for p in manifest.inference_params if p.name == "num_steps")
+    assert steps.default == 9
 
 
 def test_preview_image_registered() -> None:
@@ -131,6 +148,42 @@ def test_image_switch_registered() -> None:
     opt = NODE_REGISTRY["SwitchImage"].INPUT_TYPES()["optional"]
     assert opt["a"][0] == "IMAGE"
     assert opt["b"][0] == "IMAGE"
+
+
+def test_z_image_turbo_stub_render(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROOVY_INFERENCE_STUB", "1")
+    registry = ModelRegistry(tmp_path)
+    registry.installer.install("z-image-turbo")
+    workflow = Workflow(
+        schema_version="1.0.0",
+        groovy_version="0.1.0",
+        id="z-image",
+        metadata=WorkflowMetadata(title="z-image"),
+        nodes=[
+            NodeInstance(
+                id="n0",
+                type="Prompt",
+                pos={"x": 0, "y": 0},
+                widgets={"text": "a red fox in snow, photo"},
+            ),
+            NodeInstance(
+                id="n1",
+                type="GenerateImage",
+                pos={"x": 260, "y": 0},
+                widgets={"model": "z-image-turbo", "width": 256, "height": 256, "num_steps": 9, "seed": 7},
+            ),
+        ],
+        links=[Link(id="l0", **{"from": ["n0", 0], "to": ["n1", 0], "type": "TEXT"})],
+    )
+    result = validate_workflow(workflow, known_node_types=known_node_types())
+    assert result.valid, [e.message for e in result.errors]
+    out = Executor(tmp_path).execute(workflow, target_nodes=["n1"])
+    assert out.status == "completed", out.error
+    assert out.outputs["n1"]["type"] == "MULTI"
+    assert out.outputs["n1"]["outputs"][0]["type"] == "IMAGE"
+    rel = out.outputs["n1"]["outputs"][0].get("path")
+    assert rel
+    assert (tmp_path / str(rel)).is_file()
 
 
 def test_generate_image_stub_render(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

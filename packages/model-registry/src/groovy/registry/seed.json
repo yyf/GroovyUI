@@ -4317,9 +4317,10 @@
         }
       ],
       "similar_models": [
+        "z-image-turbo",
         "flux-image"
       ],
-      "architecture_notes": "GenerateImage Real path: mflux FLUX.2 klein 4B 8-bit. Path demo is flux-image.",
+      "architecture_notes": "GenerateImage Real path: mflux FLUX.2 klein 4B 8-bit. Swap z-image-turbo for photoreal / bilingual text. Path demo is flux-image.",
       "compute": {
         "runtimes": [
           "mps",
@@ -4331,11 +4332,139 @@
       }
     },
     {
+      "id": "z-image-turbo",
+      "status": "published",
+      "trust": "verified",
+      "name": "Z-Image-Turbo",
+      "description": "Photoreal local text-to-image with bilingual EN/ZH text rendering (Tongyi-MAI/Z-Image-Turbo, 6B). Turbo schedule ~9 steps, guidance 0. Mac Real: mflux 8-bit. CUDA Real: Diffusers ZImagePipeline bf16, ~16 GB VRAM. First download ~33 GB. Apache-2.0. Swap onto GenerateImage; path demo remains flux-image.",
+      "task_types": [
+        "text-to-image",
+        "image-generation",
+        "generation"
+      ],
+      "tags": [
+        "z-image",
+        "z-image-turbo",
+        "image",
+        "text-to-image",
+        "t2i",
+        "generation",
+        "photoreal",
+        "bilingual",
+        "mflux",
+        "mlx",
+        "diffusers",
+        "apple-silicon",
+        "cuda",
+        "open-weights",
+        "apache"
+      ],
+      "author": "Tongyi-MAI",
+      "hf_repo": "Tongyi-MAI/Z-Image-Turbo",
+      "license": {
+        "spdx": "Apache-2.0",
+        "commercial_ok": true,
+        "attribution_required": false,
+        "confidence": 1.0,
+        "code_spdx": "Apache-2.0",
+        "notes": "Weights and GitHub code are Apache-2.0 (HF card license:apache-2.0; Tongyi-MAI/Z-Image LICENSE). Pipeline text encoder is Qwen3-4B, also Apache-2.0. Apache does not require attribution on generated stills; Compliance still names Tongyi-MAI as the maker. Weights stay install-time."
+      },
+      "vram_gb_estimate": 16,
+      "download_size_mb_estimate": 33000,
+      "compatible_nodes": [
+        "GenerateImage"
+      ],
+      "install": {
+        "dev_stub": false,
+        "python_deps": [
+          {
+            "package": "mflux",
+            "version": ">=0.24.0"
+          },
+          {
+            "package": "mlx",
+            "version": ">=0.22.0"
+          },
+          {
+            "package": "torch",
+            "version": ">=2.0.0"
+          },
+          {
+            "package": "diffusers",
+            "version": ">=0.30.0"
+          },
+          {
+            "package": "transformers",
+            "version": ">=4.44.0"
+          },
+          {
+            "package": "accelerate",
+            "version": ">=0.30.0"
+          },
+          {
+            "package": "pillow",
+            "version": ">=10.0.0"
+          }
+        ],
+        "verify_imports": []
+      },
+      "inference_params": [
+        {
+          "name": "width",
+          "type": "INT",
+          "default": 512,
+          "min": 256,
+          "max": 1024,
+          "description": "Output width. Keep 512 on 32 GB Macs; official demo uses 1024."
+        },
+        {
+          "name": "height",
+          "type": "INT",
+          "default": 512,
+          "min": 256,
+          "max": 1024,
+          "description": "Output height. Keep 512 on 32 GB Macs; official demo uses 1024."
+        },
+        {
+          "name": "num_steps",
+          "type": "INT",
+          "default": 9,
+          "min": 1,
+          "max": 30,
+          "description": "Turbo schedule (~9 steps / 8 DiT forwards). Guidance is pinned at 0."
+        },
+        {
+          "name": "seed",
+          "type": "INT",
+          "default": -1,
+          "min": -1,
+          "max": 2147483647,
+          "description": "RNG seed (−1 = derived)."
+        }
+      ],
+      "similar_models": [
+        "flux-klein-4b",
+        "flux-image"
+      ],
+      "architecture_notes": "Single-stream DiT (S3-DiT) with Qwen3-4B text encoder and FLUX-family VAE. GenerateImage Real path: mflux ZImage on Apple Silicon, Diffusers ZImagePipeline on CUDA. Turbo CFG is 0.",
+      "compute": {
+        "runtimes": [
+          "mlx",
+          "mps",
+          "cuda",
+          "cpu"
+        ],
+        "requires_cuda": false,
+        "label": "Apple Silicon mflux 8-bit · CUDA Diffusers bf16 · ~16 GB",
+        "memory_note": "32 GB unified Mac recommended; CUDA consumer cards ~16 GB VRAM"
+      }
+    },
+    {
       "id": "flux-image",
       "status": "published",
       "trust": "verified",
       "name": "FLUX Image (path demo)",
-      "description": "Path-demo only for GenerateImage (Pillow gradient + prompt caption). Instant ~0 GB. For real Mac T2I use flux-klein-4b (mflux) after Model Browser install.",
+      "description": "Path-demo only for GenerateImage (Pillow gradient + prompt caption). Instant ~0 GB. For real T2I use flux-klein-4b (mflux) or z-image-turbo after Model Browser install.",
       "task_types": [
         "text-to-image",
         "image-generation",
@@ -4392,9 +4521,10 @@
         }
       ],
       "similar_models": [
-        "flux-klein-4b"
+        "flux-klein-4b",
+        "z-image-turbo"
       ],
-      "architecture_notes": "GenerateImage path-demo: Pillow plate. Real Mac T2I is flux-klein-4b (mflux).",
+      "architecture_notes": "GenerateImage path-demo: Pillow plate. Real T2I is flux-klein-4b (mflux) or z-image-turbo.",
       "compute": {
         "runtimes": [
           "cpu",

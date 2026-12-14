@@ -2148,10 +2148,22 @@ def generate_image_file(
             model_name=model_id,
         )
 
+    if model_id == "z-image-turbo":
+        from groovy.nodes.ai.backends.z_image_runner import generate_png as z_image_generate
+
+        return z_image_generate(
+            prompt,
+            dest=tmp,
+            width=width,
+            height=height,
+            num_steps=num_steps,
+            seed=seed if seed is not None else effective_stub,
+        )
+
     _ = num_steps
     raise RuntimeError(
         f"Real text-to-image inference is not wired for {model_id} yet. "
-        "Use flux-image (path demo) or flux-klein-4b after installing mflux."
+        "Use flux-image (path demo), flux-klein-4b, or z-image-turbo after install."
     )
 
 

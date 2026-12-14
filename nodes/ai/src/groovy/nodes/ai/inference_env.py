@@ -277,6 +277,15 @@ def diff_foley_available() -> bool:
         return False
 
 
+def z_image_available() -> bool:
+    try:
+        from groovy.nodes.ai.backends.z_image_runner import z_image_available as ready
+
+        return ready()
+    except Exception:
+        return False
+
+
 def ltx_mlx_available() -> bool:
     try:
         from groovy.nodes.ai.backends.ltx_mlx_runner import available
@@ -329,6 +338,7 @@ _MODEL_RUNTIME_CHECKS: dict[str, Callable[[], bool]] = {
     "opus-mt-en-fr": text_mt_available,
     "diff-foley": diff_foley_available,
     "ltx-2.3-q4": ltx_mlx_available,
+    "z-image-turbo": z_image_available,
     "stereo2spatial-v2-binaural": stereo2spatial_available,
     "stereo2spatial-v1": stereo2spatial_available,
 }
