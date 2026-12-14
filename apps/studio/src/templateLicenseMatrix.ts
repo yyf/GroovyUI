@@ -161,8 +161,9 @@ const PUBLIC_TEMPLATE_LICENSE_ROWS: TemplateLicenseRow[] = [
   {
     id: "ace-step-1.5-sft",
     title: "Text to Music",
-    models: "ace-step-1.5-sft",
-    licenses: "ace-step-1.5-sft: MIT",
+    models: "ace-step-1.5-sft (swaps: mrt2_small, stable-audio-3-small-music, stable-audio-3-small-sfx)",
+    licenses:
+      "ace-step-1.5-sft: MIT; mrt2_small swap: CC-BY-4.0 (attribute Magenta / Google DeepMind); SA3 Small Music/SFX swap: Stability AI Community License + Gemma Terms of Use (not commercially cleared)",
     impact: "Med",
     cluster: "Generate music",
     commercial: "Safe",
