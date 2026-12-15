@@ -1079,7 +1079,7 @@ def run_generate_audio(cache: CacheStore, kwargs: dict) -> list[dict]:
     from groovy.executor.generate_log import GenerateLogReport, probe_hardware
     from groovy.nodes.ai.model_params import float_param, int_param, optional_seed, seed_param
 
-    model_id = str(kwargs.get("model", "musicgen-small"))
+    model_id = str(kwargs.get("model", "ace-step-1.5-sft"))
     prompt = str(kwargs.get("text") or kwargs.get("prompt") or "ambient music")
     sample_rate = 48000
     midi = None

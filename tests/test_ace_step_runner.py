@@ -80,6 +80,18 @@ def test_refuse_cpu_allows_typical_macbook_headroom(monkeypatch: pytest.MonkeyPa
     _refuse_cpu_if_low_ram("Runware/acestep-v15-sft-diffusers")
 
 
+def test_refuse_cpu_allows_near_miss_available_ram(monkeypatch: pytest.MonkeyPatch) -> None:
+    """11.8 GB free used to fail a hard 12.0 floor — 2B packs should proceed."""
+    monkeypatch.delenv("GROOVY_ACE_STEP_ALLOW_LOW_RAM", raising=False)
+    monkeypatch.delenv("GROOVY_ACE_STEP_MIN_RAM_GB", raising=False)
+    monkeypatch.setattr(
+        "groovy.nodes.ai.backends.ace_step_runner._available_ram_gb",
+        lambda: 11.8,
+    )
+    _refuse_cpu_if_low_ram("Runware/acestep-v15-sft-diffusers")
+    _refuse_cpu_if_low_ram("Runware/acestep-v15-turbo-diffusers")
+
+
 def test_refuse_cpu_low_ram_override(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("GROOVY_ACE_STEP_ALLOW_LOW_RAM", "1")
     monkeypatch.setattr(

@@ -241,7 +241,7 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
             ),
         },
         "widgets": {
-            "model": "Text-to-audio model (MusicGen, Stable Audio Open / SA3 Small Music|SFX, or ACE-Step).",
+            "model": "Text-to-audio model (default ACE-Step 1.5 SFT; also MusicGen, Stable Audio, Magenta RT).",
             "prompt": "Style / sound prompt when the text inlet is unwired.",
             "lyrics_text": "ACE-Step lyrics when the lyrics inlet is unwired; empty leans instrumental.",
             "lora": "Optional LoRA adapter id from Model Browser (ACE-Step).",

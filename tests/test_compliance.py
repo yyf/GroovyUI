@@ -27,3 +27,11 @@ def test_compliance_summary_flags_nc_model(tmp_path: Path) -> None:
     node_rows = [row for row in summary["license_rows"] if row["kind"] == "node"]
     assert node_rows
     assert all(row["license_spdx"] == "Apache-2.0" for row in node_rows)
+    model_rows = [row for row in summary["license_rows"] if row["kind"] == "model"]
+    assert model_rows
+    for row in model_rows:
+        assert "templates" in row
+        assert row["oss"] in {"okay", "not okay"}
+        assert row["commercial"] in {"okay", "not okay"}
+        assert isinstance(row.get("why"), str) and row["why"]
+

@@ -15,6 +15,7 @@ import type {
   ProvenanceSummary,
   Workflow,
 } from "../types";
+import { clearanceFromLicenseRow } from "../clearanceChecklist";
 import { authenticityReportId } from "../workflow";
 import ProvenanceVisualizer from "./ProvenanceVisualizer";
 
@@ -305,16 +306,83 @@ export default function ComplianceDrawer({
         ) : null}
         {tab === "license" && license ? (
           <div className="compliance-body">
+            <section
+              className="compliance-section compliance-section--summary"
+              aria-label="License clearance summary"
+            >
+              <header className="compliance-section__header">
+                <div>
+                  <h3 className="compliance-section__title">License clearance</h3>
+                  <p className="compliance-section__text">
+                    Models on this graph — OSS, commercial, and what to do. Scroll for strategy,
+                    swaps, and install.
+                  </p>
+                </div>
+                <span className={`pill ${license.commercial_ok ? "pill--ready" : "pill--warning"}`}>
+                  {license.commercial_ok ? "Commercial OK" : "Commercial caution"}
+                </span>
+              </header>
+              <table className="compliance-clearance-table">
+                <thead>
+                  <tr>
+                    <th>Model</th>
+                    <th>OSS</th>
+                    <th>Commercial</th>
+                    <th>Why / what to do</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {license.license_rows
+                    .filter((row) => row.kind === "model" || row.kind === "asset")
+                    .map((row, i) => {
+                      const clearance = clearanceFromLicenseRow(row);
+                      const modelLabel =
+                        row.kind === "model"
+                          ? `${row.component}${row.role === "adapter" ? " · LoRA" : ""}`
+                          : row.component;
+                      return (
+                        <tr key={`${row.component}-${i}`}>
+                          <td>
+                            <div>{modelLabel}</div>
+                            {row.kind === "model" && row.license_spdx ? (
+                              <div className="compliance-clearance-table__spdx">{row.license_spdx}</div>
+                            ) : null}
+                          </td>
+                          <td>
+                            <span
+                              className={`pill ${
+                                clearance.oss === "okay" ? "pill--ready" : "pill--warning"
+                              }`}
+                            >
+                              {clearance.oss}
+                            </span>
+                          </td>
+                          <td>
+                            <span
+                              className={`pill ${
+                                clearance.commercial === "okay" ? "pill--ready" : "pill--warning"
+                              }`}
+                            >
+                              {clearance.commercial}
+                            </span>
+                          </td>
+                          <td className="compliance-clearance-table__why">{clearance.why}</td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </section>
             {fastPath ? (
               <section className="compliance-preflight" aria-label="Pre-install compliance review">
                 <div className="compliance-preflight__heading">
                   <div>
                     <span className="compliance-preflight__eyebrow">Pre-install review</span>
-                    <h3>Choose a licensing strategy</h3>
+                    <h3 className="compliance-section__title">Choose a licensing strategy</h3>
                   </div>
                   <span className="pill">Registry metadata only</span>
                 </div>
-                <p className="compliance-hint">
+                <p className="compliance-section__text">
                   No model weights have been downloaded and no inference has run.
                   Review the full chain, swap models if needed, then commit once.
                 </p>
@@ -349,7 +417,9 @@ export default function ComplianceDrawer({
                     <div className="compliance-optimizer__heading">
                       <div>
                         <span className="compliance-preflight__eyebrow">License optimizer</span>
-                        <h4>Most permissive compatible chain</h4>
+                        <h4 className="compliance-section__title compliance-section__title--sub">
+                          Most permissive compatible chain
+                        </h4>
                       </div>
                       <span className="pill pill--ready">
                         {optimizationPlan.swaps.length} replacement
@@ -400,7 +470,9 @@ export default function ComplianceDrawer({
                     <div className="compliance-optimizer__heading">
                       <div>
                         <span className="compliance-preflight__eyebrow">Before you commit</span>
-                        <h4>Preflight estimates</h4>
+                        <h4 className="compliance-section__title compliance-section__title--sub">
+                          Preflight estimates
+                        </h4>
                       </div>
                       <span className="pill">Rough · offline</span>
                     </div>
@@ -459,7 +531,9 @@ export default function ComplianceDrawer({
                   </section>
                 ) : null}
                 <div className="compliance-chain">
-                  <h4>Chain preflight</h4>
+                  <h4 className="compliance-section__title compliance-section__title--sub">
+                    Chain preflight
+                  </h4>
                   {workflow.nodes.map((node) => {
                     const modelId =
                       typeof node.widgets.model === "string" ? node.widgets.model.trim() || null : null;
@@ -598,8 +672,8 @@ export default function ComplianceDrawer({
               </ul>
             ) : null}
             {!fastPath && license.swap_suggestions.length > 0 ? (
-              <section className="compliance-swaps">
-                <h3>Commercial-safe alternatives</h3>
+              <section className="compliance-swaps compliance-section">
+                <h3 className="compliance-section__title">Commercial-safe alternatives</h3>
                 {license.swap_suggestions.map((swap) => (
                   <div key={`${swap.node_id}-${swap.widget}`} className="compliance-swap">
                     <p>
@@ -655,49 +729,26 @@ export default function ComplianceDrawer({
                 ))}
               </section>
             ) : null}
-            <table>
-              <thead>
-                <tr>
-                  <th>Component</th>
-                  <th>Role</th>
-                  <th>License</th>
-                  <th>Commercial</th>
-                </tr>
-              </thead>
-              <tbody>
-                {license.license_rows.map((row, i) => (
-                  <tr key={`${row.component}-${i}`}>
-                    <td>{row.component}</td>
-                    <td>
-                      {row.kind === "model"
-                        ? row.role === "adapter"
-                          ? "LoRA"
-                          : "Base"
-                        : row.kind}
-                    </td>
-                    <td>{row.license_spdx}</td>
-                    <td>{row.commercial_ok ? "Yes" : "No"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
             {fastPath ? (
               <section className="compliance-preflight__commit">
+                <h3 className="compliance-section__title">Commit</h3>
                 {intentBlocked ? (
-                  <p className="compliance-hint compliance-hint--error">
+                  <p className="compliance-section__text compliance-hint--error">
                     {blockReason}
                   </p>
                 ) : (
-                  <p className="compliance-hint">
+                  <p className="compliance-section__text">
                     {missingModelCount > 0
                       ? `${missingModelCount} model${missingModelCount === 1 ? "" : "s"} will be installed, then the PreviewAudio branch will render. Click Play to audition.`
                       : "Models are ready. The workflow will render only its PreviewAudio branch — click Play to audition."}
                   </p>
                 )}
                 {fastPathError ? (
-                  <p className="compliance-hint compliance-hint--error">{fastPathError}</p>
+                  <p className="compliance-section__text compliance-hint--error">{fastPathError}</p>
                 ) : null}
-                {fastPathResult ? <p className="compliance-hint">{fastPathResult}</p> : null}
+                {fastPathResult ? (
+                  <p className="compliance-section__text">{fastPathResult}</p>
+                ) : null}
                 {fastPathBusy ? (
                   <button
                     type="button"

@@ -31,12 +31,15 @@ ACE_STEP_MODEL_IDS = frozenset(HF_BY_MODEL_ID)
 NATIVE_SAMPLE_RATE = 48_000
 # CPU float32 DiT + activations thrash Macs under this *available* (not total) RAM floor.
 # Available = free + reclaimable; a 16 GB Mac often shows ~10–13 GB with Studio open.
+# 2B packs use 11.5 (not 12) so ~11.8 GB free is not a false refuse; XL stays stricter.
 # Override with GROOVY_ACE_STEP_MIN_RAM_GB=… or GROOVY_ACE_STEP_ALLOW_LOW_RAM=1.
 _DEFAULT_CPU_MIN_AVAILABLE_RAM_GB = {
     "ACE-Step/acestep-v15-xl-turbo-diffusers": 16.0,
-    "Runware/acestep-v15-sft-diffusers": 12.0,
-    "Runware/acestep-v15-turbo-diffusers": 12.0,
+    "Runware/acestep-v15-sft-diffusers": 11.5,
+    "Runware/acestep-v15-turbo-diffusers": 11.5,
 }
+# Near-miss slack: Activity Monitor / psutil flicker of a few hundred MB should not block.
+_CPU_RAM_SLACK_GB = 0.25
 
 _HF_TOKEN_RE = re.compile(r"hf_[A-Za-z0-9]+")
 _ACCESS_NEEDLES = (
@@ -127,7 +130,7 @@ def _cpu_min_ram_gb(hf_model_id: str) -> float:
             return max(4.0, float(raw))
         except ValueError:
             pass
-    return _DEFAULT_CPU_MIN_AVAILABLE_RAM_GB.get(hf_model_id, 12.0)
+    return _DEFAULT_CPU_MIN_AVAILABLE_RAM_GB.get(hf_model_id, 11.5)
 
 
 def _allow_low_ram() -> bool:
@@ -147,10 +150,10 @@ def _refuse_cpu_if_low_ram(hf_model_id: str) -> None:
     if available is None:
         return
     needed = _cpu_min_ram_gb(hf_model_id)
-    if available + 0.05 >= needed:
+    if available + _CPU_RAM_SLACK_GB >= needed:
         return
     raise RuntimeError(
-        f"ACE-Step on CPU needs ~{needed:.0f} GB available RAM (have {available:.1f} GB "
+        f"ACE-Step on CPU needs ~{needed:.1f} GB available RAM (have {available:.1f} GB "
         "free/reclaimable — not total installed). Loading would thrash the Mac. "
         "Use Settings → Inference → Stub to explore the patch, render on CUDA, free memory "
         "(Activity Monitor → Memory), or set GROOVY_ACE_STEP_ALLOW_LOW_RAM=1 to override "
@@ -453,8 +456,9 @@ def generate_from_text(
         duration = gen_duration
         trim_frames_out = max(1, int(round(source_duration * float(sample_rate))))
     else:
-        # Model supports ~10s–10min; keep hero demos short.
-        duration = float(np.clip(seconds_total, 10.0, 120.0))
+        # Honor GenerateAudio duration (Diffusers AceStepPipeline accepts any >0s).
+        # Soft bounds only: avoid zero-length / runaway jobs.
+        duration = float(np.clip(seconds_total, 0.25, 120.0))
         task_type = "text2music"
         src_for_model = None
         trim_frames_out = None

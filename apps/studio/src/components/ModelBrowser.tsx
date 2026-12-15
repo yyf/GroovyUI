@@ -39,6 +39,10 @@ import {
   type ComputePreset,
 } from "../modelCompute";
 import { hostSnapshotLine, modelResourceFit, unavailableResourceRows, type HostResources, type ResourceFit } from "../modelFit";
+import {
+  clearanceChecklistForModel,
+  clearanceChecklistRows,
+} from "../clearanceChecklist";
 
 function openModelRequestIssue(
   prefill: Parameters<typeof buildModelRequestIssueUrl>[0],
@@ -74,7 +78,6 @@ const TASK_FILTERS = [
   { value: "text-to-image", label: "Text to image" },
   { value: "text-to-video", label: "Text to video" },
   { value: "video-to-audio", label: "Video to audio" },
-  { value: "character-animation", label: "Character animation" },
   { value: "singing-synthesis", label: "Singing synthesis" },
   { value: "deepfake-detection", label: "Deepfake detection" },
   { value: "audio-compare", label: "A/B compare" },
@@ -166,6 +169,40 @@ function licenseDetailLines(license: ModelCard["license"] | undefined): string[]
     lines.push(license.notes.trim());
   }
   return lines;
+}
+
+/** Five-item clearance checklist for the Model Browser license block. */
+function ClearanceLicenseBlock({ model }: { model: ModelCard }) {
+  const rows = clearanceChecklistRows(clearanceChecklistForModel(model));
+  const spdxLines = licenseDetailLines(model.license);
+  return (
+    <div className="model-browser__clearance" aria-label="License clearance checklist">
+      <p className="model-browser__detail-meta model-browser__clearance-title">License clearance</p>
+      <dl className="model-browser__clearance-list">
+        {rows.map((row) => (
+          <div key={row.label} className="model-browser__clearance-row">
+            <dt>{row.label}</dt>
+            <dd
+              className={
+                row.label === "OSS" || row.label === "Commercial"
+                  ? row.value === "okay"
+                    ? "model-browser__clearance-ok"
+                    : "model-browser__clearance-warn"
+                  : undefined
+              }
+            >
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {spdxLines.length > 0 && model.license?.code_spdx && model.license.code_spdx !== model.license.spdx ? (
+        <p className="model-browser__detail-meta">
+          SPDX: {spdxLines.filter((l) => l.startsWith("Code:") || l.startsWith("Weights:")).join(" · ")}
+        </p>
+      ) : null}
+    </div>
+  );
 }
 
 function modelIsReady(model: ModelCard): boolean {
@@ -773,15 +810,15 @@ export default function ModelBrowser({
 
   const catalogHint =
     mode === "plan"
-      ? "Model Plan — describe a task; Claude (or deterministic fallback) picks published registry models to Install / Drop. Does not install from Discover or compose graphs — use Patch Generation (⌘G) for a full patch."
+      ? "Plan picks published catalog models to Install / Drop. Not live Hugging Face — use Discover to browse, Patch Generation (⌘G) for a full graph."
       : mode === "search"
-        ? "Search ranks the local published catalog (keywords or natural-language task). Install only works for published entries — not live Hugging Face (use Discover to browse)."
+        ? "Local published catalog — Install works here. Discover browses live Hugging Face (no install)."
         : mode === "discover"
-          ? "Hugging Face browse only — no Install here. File a GitHub request; Install unlocks after a verified registry entry is merged (no secrets; no GroovyUI account)."
+          ? "Live Hugging Face — browse only. Request via GitHub to publish into the catalog for Install."
           : mode === "workflow"
             ? CLAUDE_UX_ENABLED
-              ? "Suggest workflow — match a bundled template from your description (no LLM). For a new graph draft, use Patch Generation (⌘G)."
-              : "Suggest workflow — match a bundled template from your description (no LLM)."
+              ? "Match a bundled template (no LLM). For a new graph draft, use Patch Generation (⌘G)."
+              : "Match a bundled template from your description (no LLM)."
             : null;
 
   const requiredPending = requiredModels.filter((model) => !modelIsReady(model));
@@ -934,6 +971,9 @@ export default function ModelBrowser({
                 Suggest workflow
               </button>
             </div>
+            {catalogHint ? (
+              <p className="model-browser__hint model-browser__hint--catalog">{catalogHint}</p>
+            ) : null}
             {effectiveNodeFilter ? (
               <p className="model-browser__context">
                 Showing models compatible with <strong>{effectiveNodeFilter}</strong>
@@ -1148,7 +1188,6 @@ export default function ModelBrowser({
                 </>
               )}
             </div>
-            {catalogHint ? <p className="model-browser__hint model-browser__hint--catalog">{catalogHint}</p> : null}
             {recovery && failedModelId ? (
               <div className="model-browser__recovery">
                 <p>
@@ -1366,7 +1405,7 @@ export default function ModelBrowser({
                     <p className="model-browser__hint">
                       {debouncedQuery.trim()
                         ? `No Hugging Face models matched “${debouncedQuery.trim()}” — try another keyword.`
-                        : "Type a keyword to browse Hugging Face — e.g. demucs, whisper, musicgen."}
+                        : "Type a keyword to browse Hugging Face."}
                     </p>
                   ) : null}
                   {discoverResults.filter((entry) => discoverMatchesHardware(entry, computePreset)).map((entry) => {
@@ -1431,7 +1470,7 @@ export default function ModelBrowser({
                     <p className="model-browser__hint">
                       {debouncedQuery.trim()
                         ? `No models found in the local catalog${effectiveNodeFilter ? ` for ${effectiveNodeFilter}` : ""}. Try another phrase, task filter, or Discover.`
-                        : "Type a keyword or task description to rank published models — or leave empty to browse the catalog."}
+                        : "Type a keyword, or leave empty to browse the catalog."}
                     </p>
                   ) : null}
                   {!loading &&
@@ -1577,11 +1616,7 @@ export default function ModelBrowser({
                 </span>
                 {detailModel.dev_stub ? <span className="pill pill--neutral">dev stub</span> : null}
               </div>
-              {licenseDetailLines(detailModel.license).map((line) => (
-                <p key={line} className="model-browser__detail-meta">
-                  {line}
-                </p>
-              ))}
+              <ClearanceLicenseBlock model={detailModel} />
               <p className="model-browser__detail-meta">
                 Install: {detailModel.install_status}
                 {detailModel.inference_ready === false && !detailModel.dev_stub ? " · inference not ready" : ""}

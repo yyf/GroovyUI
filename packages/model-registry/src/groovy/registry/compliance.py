@@ -2,8 +2,24 @@ from __future__ import annotations
 
 from typing import Any
 
+from groovy.registry.clearance import clearance_checklist
 from groovy.registry.workflow_models import iter_node_model_refs
 from groovy.schema.models import Workflow
+
+
+def _node_types_using_model(workflow: Workflow, model_id: str) -> str:
+    """Comma-separated node types on this graph that reference ``model_id``."""
+    types: list[str] = []
+    seen: set[str] = set()
+    for node in workflow.nodes:
+        for ref in iter_node_model_refs(node):
+            if ref["model_id"] != model_id:
+                continue
+            if node.type in seen:
+                continue
+            seen.add(node.type)
+            types.append(node.type)
+    return "; ".join(types) if types else "—"
 
 
 def summarize_compliance(workflow: Workflow, registry: Any) -> dict[str, Any]:
@@ -22,6 +38,12 @@ def summarize_compliance(workflow: Workflow, registry: Any) -> dict[str, Any]:
                 "license_spdx": "Apache-2.0",
                 "commercial_ok": True,
                 "attribution_required": False,
+                # Five-item clearance checklist (node row).
+                "templates": "—",
+                "oss": "okay",
+                "oss_ok": True,
+                "commercial": "okay",
+                "why": "Built-in node under Apache-2.0 (app license).",
             }
         )
 
@@ -31,22 +53,36 @@ def summarize_compliance(workflow: Workflow, registry: Any) -> dict[str, Any]:
                 continue
             models_seen.add(model_id)
             role = ref["role"]
+            templates = _node_types_using_model(workflow, model_id)
             manifest = registry.catalog.get(model_id)
             if not manifest:
                 label = "LoRA adapter" if role == "adapter" else "model"
                 warnings.append(f"Unknown {label} reference: {model_id}")
+                checklist = clearance_checklist(
+                    model_id=model_id, license=None, templates=templates
+                )
                 rows.append(
                     {
                         "component": model_id,
                         "component_id": model_id,
                         "kind": "model",
                         "role": role,
-                        "license_spdx": "unknown",
-                        "commercial_ok": False,
-                        "attribution_required": True,
+                        "license_spdx": checklist["license_spdx"],
+                        "commercial_ok": checklist["commercial_ok"],
+                        "attribution_required": checklist["attribution_required"],
+                        "templates": checklist["templates"],
+                        "oss": checklist["oss"],
+                        "oss_ok": checklist["oss_ok"],
+                        "commercial": checklist["commercial"],
+                        "why": checklist["why"],
                     }
                 )
                 continue
+            checklist = clearance_checklist(
+                model_id=manifest.id,
+                license=manifest.license,
+                templates=templates,
+            )
             rows.append(
                 {
                     "component": (
@@ -59,6 +95,11 @@ def summarize_compliance(workflow: Workflow, registry: Any) -> dict[str, Any]:
                     "commercial_ok": manifest.license.commercial_ok,
                     "attribution_required": manifest.license.attribution_required,
                     "task_types": manifest.task_types,
+                    "templates": checklist["templates"],
+                    "oss": checklist["oss"],
+                    "oss_ok": checklist["oss_ok"],
+                    "commercial": checklist["commercial"],
+                    "why": checklist["why"],
                 }
             )
             if not manifest.license.commercial_ok:
@@ -84,6 +125,11 @@ def summarize_compliance(workflow: Workflow, registry: Any) -> dict[str, Any]:
                 "license_spdx": "user-owned",
                 "commercial_ok": True,
                 "attribution_required": False,
+                "templates": "—",
+                "oss": "okay",
+                "oss_ok": True,
+                "commercial": "okay",
+                "why": "User-owned asset — confirm your own rights before commercial use.",
             }
         )
 
