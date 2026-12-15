@@ -655,7 +655,7 @@ const PATCH_RECIPES: Record<string, PatchRecipe> = {
   },
   GenerateAudio: {
     title: "Generate Audio",
-    description: "Text-to-music with MusicGen.",
+    description: "Text-to-music with ACE-Step 1.5 SFT.",
     focusNodeId: "n2",
     nodes: [
       { id: "n1", type: "Prompt", x: 0, widgets: { text: "warm lo-fi beat with soft piano" } },
@@ -663,7 +663,11 @@ const PATCH_RECIPES: Record<string, PatchRecipe> = {
         id: "n2",
         type: "GenerateAudio",
         x: 260,
-        widgets: { model: "musicgen-small", prompt: "warm lo-fi beat with soft piano", seed: -1 },
+        widgets: {
+          model: "ace-step-1.5-sft",
+          prompt: "warm lo-fi beat with soft piano",
+          seed: -1,
+        },
       },
       preview("n3", 520),
     ],

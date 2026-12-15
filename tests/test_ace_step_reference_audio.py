@@ -127,3 +127,26 @@ def test_ace_step_generate_text2music_without_reference(monkeypatch) -> None:
     assert kwargs["task_type"] == "text2music"
     assert "src_audio" not in kwargs
     assert "reference_audio" not in kwargs
+    assert kwargs["audio_duration"] == 10.0
+
+
+def test_ace_step_text2music_respects_short_duration(monkeypatch) -> None:
+    """GenerateAudio duration (e.g. 2s) must not be forced up to a 10s floor."""
+    from groovy.nodes.ai.backends import ace_step_runner as runner
+
+    pipe = MagicMock()
+    pipe.sample_rate = 48_000
+    pipe.return_value = SimpleNamespace(
+        audios=[np.zeros((2, 96_000), dtype=np.float32)]
+    )
+    monkeypatch.setattr(runner, "_load_pipeline", lambda _hf: (pipe, "cpu"))
+
+    runner.generate_from_text(
+        "short bed",
+        sample_rate=48_000,
+        model_id="ace-step-1.5-sft",
+        seconds_total=2.0,
+    )
+    kwargs = pipe.call_args.kwargs
+    assert kwargs["task_type"] == "text2music"
+    assert kwargs["audio_duration"] == 2.0

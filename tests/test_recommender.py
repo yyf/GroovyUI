@@ -49,7 +49,6 @@ def test_recommender_video_returns_public_family(tmp_path) -> None:
     assert "ltx-video" in ids
     assert "ltx-2.5" in ids
     assert "wan-2.2-ti2v-5b" in ids
-    assert "wan-animate-2" in ids
     assert "minimax-h3" in ids
     assert "diff-foley" in ids
 

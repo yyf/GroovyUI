@@ -320,6 +320,12 @@ export type ComplianceSummary = {
     license_spdx: string;
     commercial_ok: boolean;
     attribution_required?: boolean;
+    /** Clearance checklist fields (Model / OSS / Commercial / Why). Templates are catalog-MD only. */
+    templates?: string;
+    oss?: string;
+    oss_ok?: boolean;
+    commercial?: string;
+    why?: string;
   }>;
   warnings: string[];
   commercial_ok: boolean;

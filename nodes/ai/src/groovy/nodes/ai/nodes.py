@@ -578,14 +578,14 @@ class GenerateAudio(GroovyNode):
     run_in_worker = True
     PROVENANCE_CLASS = "ai_generated"
     COMPATIBLE_MODELS = [
+        "ace-step-1.5-sft",
+        "ace-step-1.5",
+        "ace-step-1.5-2b-turbo",
         "musicgen-small",
         "stable-audio-open-1.0",
         "stable-audio-open-small",
         "stable-audio-3-small-music",
         "stable-audio-3-small-sfx",
-        "ace-step-1.5",
-        "ace-step-1.5-sft",
-        "ace-step-1.5-2b-turbo",
         "mrt2_small",
     ]
     # Slot 0 AUDIO + slot 1 GENERATE_LOG (parity with GenerateVideo / inference.run_generate_audio).
@@ -596,7 +596,7 @@ class GenerateAudio(GroovyNode):
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "model": ("MODEL_REF", {"default": "musicgen-small"}),
+                "model": ("MODEL_REF", {"default": "ace-step-1.5-sft"}),
             },
             "optional": {
                 # Style prompt wire (slot 0) supersedes local prompt widget — same dual path as MIDIToAudio.
@@ -700,7 +700,6 @@ class GenerateVideo(GroovyNode):
         "ltx-video",
         "ltx-2.5",
         "wan-2.2-ti2v-5b",
-        "wan-animate-2",
         "minimax-h3",
     ]
     RETURN_TYPES = ("VIDEO", "GENERATE_LOG")

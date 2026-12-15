@@ -22,7 +22,6 @@ _CUDA_ONLY_IDS = frozenset(
         "audio-flamingo-3",
         "ace-step-1.5",
         "ace-step-1.5-2b-turbo",
-        "wan-animate-2",
         "minimax-h3",
     }
 )

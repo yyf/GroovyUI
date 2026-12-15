@@ -30,7 +30,6 @@ TASK_HF_QUERIES: dict[str, str] = {
     "text-to-midi": "text-to-midi",
     "symbolic-generation": "midi",
     "video-to-audio": "mmaudio",
-    "character-animation": "liveportrait",
     "deepfake-detection": "deepfake",
     "watermark-embed": "audioseal",
     "watermark-detect": "audioseal",

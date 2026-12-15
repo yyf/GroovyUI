@@ -22,7 +22,6 @@ TASK_HINTS: list[tuple[re.Pattern[str], str, str]] = [
         "text-to-video",
         "text-to-video generation",
     ),
-    (re.compile(r"\b(animate|character.?anim|wan.?animate)\b", re.I), "character-animation", "character animation"),
     (re.compile(r"\b(sing|vocal|diffsinger|singing)\b", re.I), "singing-synthesis", "singing from MIDI"),
     (re.compile(r"\b(deepfake|spoof|authentic|synthetic.?speech)\b", re.I), "deepfake-detection", "deepfake detection"),
     (re.compile(r"\b(watermark|audioseal)\b", re.I), "watermark-embed", "audio watermarking"),
@@ -35,7 +34,6 @@ VIDEO_FAMILY_TASKS = (
     "text-to-video",
     "video-generation",
     "video-to-audio",
-    "character-animation",
 )
 
 COMMERCIAL_HINTS = re.compile(r"\b(commercial|client|broadcast|monetiz)\b", re.I)
@@ -236,7 +234,7 @@ def _score_model(
     if LOW_VRAM_HINTS.search(prompt) and model.vram_gb_estimate <= 4:
         score += 5
     # Mild footprint hint only — Hardware preset is the real Mac/CUDA/CPU filter.
-    if video_family or inferred_task in {"text-to-video", "video-generation", "character-animation"}:
+    if video_family or inferred_task in {"text-to-video", "video-generation"}:
         if model.vram_gb_estimate <= 2:
             score += 2
         if model.download_size_mb_estimate <= 50:

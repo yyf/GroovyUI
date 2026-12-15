@@ -3155,7 +3155,6 @@
       },
       "similar_models": [
         "ltx-2.5",
-        "wan-animate-2",
         "ltx-video"
       ],
       "architecture_notes": "Open Wan 2.2 TI2V-5B. Real GenerateVideo runner not wired yet.",
@@ -3168,57 +3167,6 @@
         "requires_cuda": false,
         "label": "CUDA ~24 GB / Apple MLX (high RAM) · ~34 GB disk",
         "memory_note": "~24 GB VRAM CUDA; Mac MLX often needs 32–64 GB unified memory"
-      }
-    },
-    {
-      "id": "wan-animate-2",
-      "status": "published",
-      "trust": "verified",
-      "name": "Wan Animate 2",
-      "description": "Open-weight Wan-Animate-2 character animation (Apache-2.0, HF). Driving video + reference image → character motion. Public weights; multi-GPU recipes are heavy. Browse under video / animate; GenerateVideo-compatible catalog entry until a dedicated animate node ships.",
-      "task_types": [
-        "character-animation",
-        "video-generation",
-        "generation"
-      ],
-      "tags": [
-        "wan",
-        "wan-animate",
-        "animate",
-        "video",
-        "character-animation",
-        "generation",
-        "open-weights",
-        "apache",
-        "alibaba"
-      ],
-      "author": "Alibaba Wan-AI",
-      "license": {
-        "spdx": "Apache-2.0",
-        "commercial_ok": true,
-        "attribution_required": true,
-        "confidence": 0.95
-      },
-      "vram_gb_estimate": 40,
-      "download_size_mb_estimate": 28000,
-      "compatible_nodes": [
-        "GenerateVideo"
-      ],
-      "install": {
-        "dev_stub": true
-      },
-      "similar_models": [
-        "wan-2.2-ti2v-5b",
-        "ltx-2.5"
-      ],
-      "architecture_notes": "Character animation open weights. Runner not wired; stub install for catalog/filter.",
-      "compute": {
-        "runtimes": [
-          "cuda"
-        ],
-        "requires_cuda": true,
-        "label": "CUDA required · multi-GPU class · ~28 GB disk",
-        "memory_note": "Official demos target multi-A800; not a Mac-min path"
       }
     },
     {
