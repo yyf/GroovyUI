@@ -2022,6 +2022,87 @@
       "sample_rate"
     ]
   },
+  "Scope": {
+    "inputs": [
+      {
+        "name": "x",
+        "type": "AUTOMATION",
+        "optional": true,
+        "slot": 0
+      },
+      {
+        "name": "y",
+        "type": "AUTOMATION",
+        "optional": true,
+        "slot": 1
+      },
+      {
+        "name": "beam",
+        "type": "AUTOMATION",
+        "optional": true,
+        "slot": 2
+      },
+      {
+        "name": "x_audio",
+        "type": "AUDIO",
+        "optional": true,
+        "slot": 3
+      },
+      {
+        "name": "y_audio",
+        "type": "AUDIO",
+        "optional": true,
+        "slot": 4
+      },
+      {
+        "name": "beam_audio",
+        "type": "AUDIO",
+        "optional": true,
+        "slot": 5
+      },
+      {
+        "name": "audio",
+        "type": "AUDIO",
+        "optional": true,
+        "slot": 6
+      }
+    ],
+    "outputs": [
+      {
+        "name": "video",
+        "type": "VIDEO",
+        "slot": 0
+      }
+    ],
+    "widgets": [
+      "look",
+      "mode",
+      "volts_div",
+      "volts_div_x",
+      "position_y",
+      "position_x",
+      "invert_y",
+      "invert_x",
+      "coupling",
+      "time_div_ms",
+      "divisions_h",
+      "trigger_mode",
+      "trigger_level",
+      "trigger_slope",
+      "trigger_holdoff_ms",
+      "persistence",
+      "intensity",
+      "focus",
+      "phosphor_hue",
+      "phosphor_sat",
+      "grid",
+      "width",
+      "height",
+      "fps",
+      "duration_sec",
+      "sample_rate"
+    ]
+  },
   "SaveAudio": {
     "inputs": [
       {

@@ -427,6 +427,7 @@ describe("isNodeVisibleInStudio", () => {
     expect(isNodeVisibleInStudio("Gate")).toBe(true);
     expect(STANDARD_MODE_NODE_TYPES).toContain("Gate");
     expect(isNodeVisibleInStudio("ScanProcessor")).toBe(true);
+    expect(isNodeVisibleInStudio("Scope")).toBe(true);
     expect(isNodeVisibleInStudio("Filter")).toBe(true);
     expect(isNodeVisibleInStudio("AutomationToMIDI")).toBe(true);
     expect(isNodeVisibleInStudio("Mix")).toBe(true);

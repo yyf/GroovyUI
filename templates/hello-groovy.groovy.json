@@ -5,7 +5,7 @@
   "metadata": {
     "title": "Hello GroovyUI",
     "author": "groovy",
-    "description": "Onboarding hello: Prompt \u2192 Kokoro TTS, then a ControlCurve drives AutomationApply to fade the take before Normalize, Preview, and Save. Install kokoro-82m for real inference.",
+    "description": "Onboarding hello: Prompt \u2192 Kokoro TTS, then a ControlCurve drives AutomationApply to fade the take before Normalize. Audition via PreviewAudio / SaveAudio, and watch the take on a Scope CRT \u2192 MuxVideo \u2192 PreviewVideo. Install kokoro-82m for real inference.",
     "tags": [
       "starter",
       "featured",
@@ -13,10 +13,11 @@
       "tts",
       "prompt",
       "control",
-      "automation"
+      "automation",
+      "scope"
     ],
     "created_at": "2026-07-05T12:00:00Z",
-    "modified_at": "2026-07-27T04:00:00Z"
+    "modified_at": "2026-12-16T05:30:00Z"
   },
   "nodes": [
     {
@@ -27,7 +28,7 @@
         "y": 0
       },
       "widgets": {
-        "text": "Hello GroovyUI \u2014 Onboarding hello: Prompt \u2192 Kokoro TTS, then a ControlCurve drives AutomationApply to fade the take before N\u2026.\nOffline sample-accurate render \u00b7 Play = cached PCM."
+        "text": "Hello GroovyUI \u2014 Prompt \u2192 TTS \u2192 fade \u2192 Normalize. PreviewAudio / SaveAudio for sound; Scope \u2192 PreviewVideo for the CRT.\nOffline sample-accurate render \u00b7 Play = cached PCM."
       }
     },
     {
@@ -98,7 +99,7 @@
       "type": "PreviewAudio",
       "pos": {
         "x": 964,
-        "y": 120.0
+        "y": 40.0
       },
       "widgets": {}
     },
@@ -107,12 +108,60 @@
       "type": "SaveAudio",
       "pos": {
         "x": 964,
-        "y": 244.0
+        "y": 280.0
       },
       "widgets": {
         "path": "exports",
         "filename": "hello-groovy.wav",
         "format": "wav"
+      }
+    },
+    {
+      "id": "n10",
+      "type": "Scope",
+      "pos": {
+        "x": 964,
+        "y": 120.0
+      },
+      "widgets": {
+        "look": "Phosphor Green",
+        "mode": "yt",
+        "volts_div": 1.0,
+        "time_div_ms": 5.0,
+        "trigger_mode": "auto",
+        "persistence": 0.4,
+        "intensity": 1.05,
+        "focus": 0.28,
+        "phosphor_hue": 0.33,
+        "phosphor_sat": 0.9,
+        "grid": true,
+        "width": 480,
+        "height": 270,
+        "fps": 12,
+        "duration_sec": 4.0
+      }
+    },
+    {
+      "id": "n11",
+      "type": "MuxVideo",
+      "pos": {
+        "x": 1210,
+        "y": 120.0
+      },
+      "widgets": {
+        "path": ""
+      }
+    },
+    {
+      "id": "n12",
+      "type": "PreviewVideo",
+      "pos": {
+        "x": 1456,
+        "y": 120.0
+      },
+      "widgets": {
+        "preview_width": 280,
+        "preview_height": 158
       }
     }
   ],
@@ -188,11 +237,59 @@
         0
       ],
       "type": "AUDIO"
+    },
+    {
+      "id": "l9",
+      "from": [
+        "n7",
+        0
+      ],
+      "to": [
+        "n10",
+        6
+      ],
+      "type": "AUDIO"
+    },
+    {
+      "id": "l10",
+      "from": [
+        "n10",
+        0
+      ],
+      "to": [
+        "n11",
+        1
+      ],
+      "type": "VIDEO"
+    },
+    {
+      "id": "l11",
+      "from": [
+        "n7",
+        0
+      ],
+      "to": [
+        "n11",
+        0
+      ],
+      "type": "AUDIO"
+    },
+    {
+      "id": "l12",
+      "from": [
+        "n11",
+        0
+      ],
+      "to": [
+        "n12",
+        0
+      ],
+      "type": "VIDEO"
     }
   ],
   "groups": [],
   "view": {
-    "zoom": 0.85,
+    "zoom": 0.75,
     "pan": {
       "x": 0,
       "y": 0

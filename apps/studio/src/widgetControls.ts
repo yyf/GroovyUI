@@ -133,8 +133,8 @@ function intRange(spec: SpecLike): { min: number; max: number; step: number } {
 export function resolveWidgetControl(spec: SpecLike, nodeType?: string): ResolvedControl {
   const type = spec.type.toUpperCase();
   const name = spec.name;
-  /** ScanProcessor Inspector: horizontal faders only — no rotary sample-rate dial. */
-  const forceHorizontal = nodeType === "ScanProcessor";
+  /** ScanProcessor / Scope Inspector: horizontal faders only — no rotary sample-rate dial. */
+  const forceHorizontal = nodeType === "ScanProcessor" || nodeType === "Scope";
 
   if (type === "BOOLEAN" || type === "BOOL") {
     return { kind: "switch", min: 0, max: 1, step: 1 };

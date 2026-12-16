@@ -749,6 +749,9 @@ export default function NodeHelper({
                         ) {
                           applyScanProcessorLook(node.id, value, onWidgetChange);
                         }
+                        if (node.type === "Scope" && mergedWidget.name === "look") {
+                          applyScopeLook(node.id, value, onWidgetChange);
+                        }
                         if (
                           node.type === "SaveAudio" &&
                           mergedWidget.name === "format" &&
@@ -996,6 +999,9 @@ export default function NodeHelper({
                             onWidgetChange(node.id, mergedWidget.name, value);
                             if (node.type === "ScanProcessor" && mergedWidget.name === "look") {
                               applyScanProcessorLook(node.id, value, onWidgetChange);
+                            }
+                            if (node.type === "Scope" && mergedWidget.name === "look") {
+                              applyScopeLook(node.id, value, onWidgetChange);
                             }
                           }}
                           nodeType={node.type}
@@ -2994,6 +3000,136 @@ function applyScanProcessorLook(
   }
 }
 
+type ScopeLookValue = number | boolean | string;
+const SCOPE_LOOK_PRESETS: Record<string, Record<string, ScopeLookValue>> = {
+  "phosphor green": {
+    mode: "yt",
+    volts_div: 1.0,
+    volts_div_x: 1.0,
+    position_y: 0.0,
+    position_x: 0.0,
+    invert_y: false,
+    invert_x: false,
+    coupling: "dc",
+    time_div_ms: 5.0,
+    divisions_h: 10,
+    trigger_mode: "auto",
+    trigger_level: 0.0,
+    trigger_slope: "rise",
+    trigger_holdoff_ms: 2.0,
+    persistence: 0.4,
+    intensity: 1.05,
+    focus: 0.28,
+    phosphor_hue: 0.33,
+    phosphor_sat: 0.9,
+    grid: true,
+  },
+  "amber terminal": {
+    mode: "yt",
+    volts_div: 1.0,
+    coupling: "dc",
+    time_div_ms: 5.0,
+    trigger_mode: "auto",
+    persistence: 0.55,
+    intensity: 1.1,
+    focus: 0.42,
+    phosphor_hue: 0.08,
+    phosphor_sat: 0.92,
+    grid: true,
+  },
+  "classic blue": {
+    mode: "yt",
+    volts_div: 1.0,
+    coupling: "dc",
+    time_div_ms: 2.0,
+    trigger_mode: "auto",
+    persistence: 0.25,
+    intensity: 1.0,
+    focus: 0.22,
+    phosphor_hue: 0.58,
+    phosphor_sat: 0.85,
+    grid: true,
+  },
+  lissajous: {
+    mode: "xy",
+    volts_div: 1.0,
+    volts_div_x: 1.0,
+    coupling: "dc",
+    persistence: 0.65,
+    intensity: 1.1,
+    focus: 0.35,
+    phosphor_hue: 0.33,
+    phosphor_sat: 0.9,
+    grid: false,
+  },
+  "triggered edge": {
+    mode: "yt",
+    volts_div: 0.8,
+    coupling: "dc",
+    time_div_ms: 2.0,
+    trigger_mode: "normal",
+    trigger_level: 0.0,
+    trigger_slope: "rise",
+    trigger_holdoff_ms: 5.0,
+    persistence: 0.2,
+    intensity: 1.15,
+    focus: 0.18,
+    phosphor_hue: 0.33,
+    phosphor_sat: 0.88,
+    grid: true,
+  },
+  "long persistence": {
+    mode: "yt",
+    volts_div: 1.0,
+    time_div_ms: 10.0,
+    trigger_mode: "auto",
+    persistence: 0.92,
+    intensity: 0.95,
+    focus: 0.45,
+    phosphor_hue: 0.33,
+    phosphor_sat: 0.75,
+    grid: true,
+  },
+  "wire trace": {
+    mode: "yt",
+    volts_div: 1.0,
+    time_div_ms: 5.0,
+    trigger_mode: "auto",
+    persistence: 0.05,
+    intensity: 1.2,
+    focus: 0.05,
+    phosphor_hue: 0.33,
+    phosphor_sat: 0.7,
+    grid: true,
+  },
+  "ac couple": {
+    mode: "yt",
+    volts_div: 1.0,
+    coupling: "ac",
+    time_div_ms: 5.0,
+    trigger_mode: "auto",
+    persistence: 0.35,
+    intensity: 1.05,
+    focus: 0.28,
+    phosphor_hue: 0.33,
+    phosphor_sat: 0.9,
+    grid: true,
+  },
+};
+
+function applyScopeLook(
+  nodeId: string,
+  value: unknown,
+  onWidgetChange: (nodeId: string, name: string, value: unknown) => void,
+) {
+  const key = String(value).toLowerCase().trim();
+  const preset = SCOPE_LOOK_PRESETS[key];
+  if (!preset) return;
+  for (const [name, next] of Object.entries(preset)) {
+    onWidgetChange(nodeId, name, next);
+  }
+}
+
 function widgetLabel(name: string, nodeType: string): string {
   if (nodeType === "ScanProcessor") {
     if (name === "look") return "Look preset";
@@ -3001,6 +3137,23 @@ function widgetLabel(name: string, nodeType: string): string {
     if (name === "focus") return "Focus";
     if (name === "intensity") return "Intensity";
     if (name === "phosphor_hue") return "Phosphor hue";
+  }
+  if (nodeType === "Scope") {
+    if (name === "look") return "Look preset";
+    if (name === "mode") return "Mode (Y-T / X-Y)";
+    if (name === "volts_div") return "Volts/div (Y)";
+    if (name === "volts_div_x") return "Volts/div (X)";
+    if (name === "time_div_ms") return "Time/div (ms)";
+    if (name === "trigger_mode") return "Trigger mode";
+    if (name === "trigger_level") return "Trigger level";
+    if (name === "trigger_slope") return "Trigger slope";
+    if (name === "trigger_holdoff_ms") return "Holdoff (ms)";
+    if (name === "persistence") return "Persistence";
+    if (name === "coupling") return "Coupling";
+    if (name === "focus") return "Focus";
+    if (name === "intensity") return "Intensity";
+    if (name === "phosphor_hue") return "Phosphor hue";
+    if (name === "grid") return "Grid";
   }
   if (
     nodeType === "SaveAudio" ||
