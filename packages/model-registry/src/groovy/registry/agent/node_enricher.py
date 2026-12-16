@@ -403,6 +403,48 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
             "tightness": "0 = regular grid at estimated BPM; 1 = snap each beat to a nearby onset.",
         },
     },
+    "Scope": {
+        "description": (
+            "Modular CRT oscilloscope — offline Y-T or X-Y phosphor VIDEO from AUDIO / "
+            "AUTOMATION. Advanced faceplate: volts/div, time/div, trigger, persistence, "
+            "coupling, invert, grid. Wire stereo AUDIO for Lissajous (XY) or mono for Y-T. "
+            "Render → MuxVideo → PreviewVideo scrub. Not a live hardware scope."
+        ),
+        "inputs": {
+            "x": "AUTOMATION horizontal (XY) or unused in Y-T when y is driven.",
+            "y": "AUTOMATION vertical trace.",
+            "beam": "AUTOMATION beam intensity modulation.",
+            "x_audio": "AUDIO-rate X (preferred over x when wired).",
+            "y_audio": "AUDIO-rate Y (preferred over y when wired).",
+            "beam_audio": "AUDIO-rate beam (preferred over beam when wired).",
+            "audio": (
+                "Convenience AUDIO — Y-T uses mono sum as Y; XY uses L→X R→Y "
+                "(ignored when x_audio/y_audio are wired)."
+            ),
+        },
+        "outputs": {
+            "video": (
+                "Silent phosphor VIDEO — mux via MuxVideo for scrub + sound, or PreviewVideo."
+            ),
+        },
+        "widgets": {
+            "look": (
+                "Factory CRT looks: Phosphor Green, Amber Terminal, Classic Blue, Lissajous, "
+                "Triggered Edge, Long Persistence, Wire Trace, AC Couple."
+            ),
+            "mode": "yt = classic timebase; xy = Lissajous X vs Y.",
+            "volts_div": "Vertical scale (1.0 ≈ ±1 fills CRT height).",
+            "volts_div_x": "Horizontal scale in XY mode.",
+            "time_div_ms": "Milliseconds per horizontal division (Y-T).",
+            "trigger_mode": "auto / normal / single.",
+            "trigger_level": "Threshold for edge trigger (on Y).",
+            "trigger_slope": "rise or fall.",
+            "persistence": "Phosphor trail length.",
+            "coupling": "dc or ac (~5 Hz high-pass).",
+            "focus": "0 = hard trace, 1 = soft bloom.",
+            "grid": "Show CRT reticule.",
+        },
+    },
     "ScanProcessor": {
         "description": (
             "Offline Rutt/Etra Scan Processor — VIDEO/IMAGE luma lifts phosphor scanlines "

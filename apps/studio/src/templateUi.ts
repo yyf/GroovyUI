@@ -287,6 +287,7 @@ export const MODULAR_MODE_NODE_TYPES = [
   "Reverb",
   "SampleAndHold",
   "ScanProcessor",
+  "Scope",
   "SignalGenerator",
 ] as const;
 

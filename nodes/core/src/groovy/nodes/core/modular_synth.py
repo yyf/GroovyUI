@@ -25,6 +25,7 @@ QUANTIZE_SCALES = ("chromatic", "major", "minor", "pentatonic")
 
 def register_modular_synth() -> None:
     from groovy.nodes.core.scan_processor import ScanProcessor
+    from groovy.nodes.core.scope import Scope
 
     _ = (
         NoiseGenerator,
@@ -44,6 +45,7 @@ def register_modular_synth() -> None:
         BeatTrack,
         AutomationToMIDI,
         ScanProcessor,
+        Scope,
         EnvelopeFollower,
         Compressor,
         Limiter,

@@ -43,6 +43,7 @@ export const MODULAR_NODES = new Set([
   "Comparator",
   "SampleAndHold",
   "ScanProcessor",
+  "Scope",
   "Quantizer",
   "Clock",
   "BeatTrack",
@@ -283,7 +284,7 @@ function paletteGroup(node: NodeTypeInfo): GroupId {
   if (
     MODULAR_NODES.has(node.type) ||
     node.type.includes("Float") ||
-    ["Filter", "Amplifier", "Envelope", "EnvelopeFollower", "LFO", "Attenuator", "Reverb", "Logic", "Comparator", "SampleAndHold", "ScanProcessor", "Quantizer", "Clock", "BeatTrack", "MatrixMixer"].includes(
+    ["Filter", "Amplifier", "Envelope", "EnvelopeFollower", "LFO", "Attenuator", "Reverb", "Logic", "Comparator", "SampleAndHold", "ScanProcessor", "Scope", "Quantizer", "Clock", "BeatTrack", "MatrixMixer"].includes(
       node.type,
     )
   ) {

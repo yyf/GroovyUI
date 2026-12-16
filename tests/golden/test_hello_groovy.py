@@ -32,6 +32,9 @@ def test_hello_groovy_template_shape() -> None:
         "Normalize",
         "PreviewAudio",
         "SaveAudio",
+        "Scope",
+        "MuxVideo",
+        "PreviewVideo",
     ]
     assert "Prompt" in NODE_REGISTRY
     assert "AutomationApply" in NODE_REGISTRY
