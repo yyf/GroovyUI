@@ -55,7 +55,8 @@ def download_file(
     hasher = hashlib.sha256()
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
-            raw_len = response.headers.get("Content-Length")
+            headers = getattr(response, "headers", None)
+            raw_len = headers.get("Content-Length") if headers is not None else None
             try:
                 bytes_total: int | None = int(raw_len) if raw_len else None
             except (TypeError, ValueError):
