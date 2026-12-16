@@ -40,6 +40,7 @@ def download_file(
     expected_sha256: str | None = None,
     hf_token: str | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    on_progress: Callable[[int, int | None], None] | None = None,
 ) -> Path:
     assert_allowed_url(url)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,16 @@ def download_file(
     hasher = hashlib.sha256()
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
+            raw_len = response.headers.get("Content-Length")
+            try:
+                bytes_total: int | None = int(raw_len) if raw_len else None
+            except (TypeError, ValueError):
+                bytes_total = None
+            if bytes_total is not None and bytes_total <= 0:
+                bytes_total = None
+            bytes_done = 0
+            if on_progress:
+                on_progress(0, bytes_total)
             with partial.open("wb") as out:
                 while True:
                     if cancel_check and cancel_check():
@@ -63,6 +74,11 @@ def download_file(
                         break
                     hasher.update(chunk)
                     out.write(chunk)
+                    bytes_done += len(chunk)
+                    if on_progress:
+                        on_progress(bytes_done, bytes_total)
+            if on_progress:
+                on_progress(bytes_done, bytes_total if bytes_total is not None else bytes_done)
         digest = hasher.hexdigest()
         if expected_sha256 and digest != expected_sha256.removeprefix("sha256:"):
             raise DownloadError(f"Checksum mismatch for {url}")

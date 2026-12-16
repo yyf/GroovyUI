@@ -72,6 +72,8 @@ def build_machine_checks(
     peak_vram_gb: float,
     machine: dict[str, Any],
     missing_verify_imports: list[str],
+    gated_model_ids: list[str] | None = None,
+    hf_token_set: bool = True,
 ) -> list[dict[str, str]]:
     checks: list[dict[str, str]] = []
     disk_free = float(machine.get("disk_free_mb") or 0)
@@ -177,6 +179,61 @@ def build_machine_checks(
                 "code": "RUNTIME_READY",
                 "severity": "ok",
                 "message": "Required inference imports already available or no verify list.",
+            }
+        )
+
+    gated = [mid for mid in (gated_model_ids or []) if mid]
+    if gated and not hf_token_set:
+        joined = ", ".join(gated[:4])
+        more = "" if len(gated) <= 4 else "…"
+        checks.append(
+            {
+                "code": "HF_TOKEN_MISSING",
+                "severity": "error",
+                "message": (
+                    f"Hugging Face token required for gated model(s): {joined}{more}. "
+                    "Save a token in Settings (same account that accepted the HF agreement)."
+                ),
+            }
+        )
+    elif gated:
+        checks.append(
+            {
+                "code": "HF_TOKEN_OK",
+                "severity": "ok",
+                "message": "Hugging Face token available for gated model access.",
+            }
+        )
+
+    # Apple / CPU cliff: warn when peak estimate exceeds free system RAM and no CUDA.
+    ram_available = machine.get("ram_available_gb")
+    torch_cuda = bool(machine.get("torch_cuda_available"))
+    if (
+        peak_vram_gb > 0
+        and not torch_cuda
+        and ram_available is not None
+        and float(ram_available) + 0.5 < peak_vram_gb
+    ):
+        checks.append(
+            {
+                "code": "RAM_TIGHT",
+                "severity": "warning",
+                "message": (
+                    f"Peak model memory ~{peak_vram_gb} GB exceeds measured "
+                    f"{float(ram_available):.1f} GB free RAM (no CUDA); expect slow "
+                    "CPU/MPS or out-of-memory risk."
+                ),
+            }
+        )
+    elif peak_vram_gb > 0 and not torch_cuda and ram_available is not None:
+        checks.append(
+            {
+                "code": "RAM_OK",
+                "severity": "ok",
+                "message": (
+                    f"Peak ~{peak_vram_gb} GB within measured "
+                    f"{float(ram_available):.1f} GB free RAM."
+                ),
             }
         )
 

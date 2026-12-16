@@ -22,6 +22,8 @@ import type { ActivationDiagnosticsSummary, C2paStatus } from "../types";
 type Props = {
   onSettingsChange?: (settings: StudioSettings) => void;
   onForceRebuildNext?: () => void;
+  /** Bumps when coach / stub pill asks to scroll Inference into view. */
+  focusInferenceNonce?: number;
 };
 
 type SystemCapabilities = Awaited<ReturnType<typeof fetchSystemCapabilities>>;
@@ -78,6 +80,7 @@ function stageDuration(
 export default function SettingsDrawer({
   onSettingsChange,
   onForceRebuildNext,
+  focusInferenceNonce = 0,
 }: Props) {
   const [studioSettings, setStudioSettings] = useState<StudioSettings | null>(null);
   const [c2paStatus, setC2paStatus] = useState<C2paStatus | null>(null);
@@ -139,6 +142,12 @@ export default function SettingsDrawer({
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    if (!focusInferenceNonce) return;
+    const el = document.getElementById("settings-inference");
+    el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [focusInferenceNonce]);
 
   const saveStudio = async (patch: {
     hf_token?: string | null;
@@ -297,7 +306,7 @@ export default function SettingsDrawer({
 
           {studioSettings ? (
             <>
-              <section className="settings-section">
+              <section className="settings-section" id="settings-inference" data-settings-inference>
                 <h3>Inference</h3>
                 <p className="compliance-hint">
                   Real mode runs installed model weights. Stub mode uses lightweight DSP stand-ins for

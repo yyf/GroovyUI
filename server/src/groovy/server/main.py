@@ -1272,8 +1272,18 @@ def cancel_model_install(model_id: str) -> dict[str, Any]:
     if flag is not None:
         flag.set()
     state = _registry.store.get(model_id)
-    if state.status in {"downloading", "verifying"}:
-        state = _registry.store.mark_progress(model_id, "cancelling", state.progress)
+    if state.status in {"downloading", "verifying", "cancelling"} or state.phase in {
+        "deps",
+        "downloading",
+        "verifying",
+    }:
+        state = _registry.store.mark_progress(
+            model_id,
+            "cancelling",
+            state.progress,
+            phase="cancelling",
+            message="Cancelling install…",
+        )
     return {"status": "ok", "install": state.model_dump()}
 
 
@@ -1729,6 +1739,15 @@ def workflow_compliance(body: ValidateRequest) -> dict[str, Any]:
 def workflow_license_scan(body: ValidateRequest) -> dict[str, Any]:
     workflow = _workflow_from_dict(body.workflow)
     return scan_workflow_licenses(workflow, _registry)
+
+
+@app.post("/api/workflow/preflight")
+def workflow_preflight(body: ValidateRequest) -> dict[str, Any]:
+    """Hardware / download / gated-token preflight before Render (Compliance-compatible shape)."""
+    from groovy.registry.preflight import estimate_workflow_preflight
+
+    workflow = _workflow_from_dict(body.workflow)
+    return estimate_workflow_preflight(workflow, _registry)
 
 
 @app.post("/api/workflow/compliance-report")

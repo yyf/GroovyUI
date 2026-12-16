@@ -9,6 +9,7 @@ import type {
   NodeSchema,
   ProvenanceSummary,
   Workflow,
+  WorkflowPreflight,
   WorkflowValidationResult,
 } from "./types";
 import { applyNodeSchemaFallbacks } from "./nodeSchemaFallbacks";
@@ -965,6 +966,18 @@ export async function fetchLicenseScan(workflow: Workflow): Promise<LicenseScanS
   });
   if (!res.ok) {
     throw new Error("License scan failed");
+  }
+  return res.json();
+}
+
+export async function fetchWorkflowPreflight(workflow: Workflow): Promise<WorkflowPreflight> {
+  const res = await fetch(`${API}/api/workflow/preflight`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ workflow }),
+  });
+  if (!res.ok) {
+    throw new Error("Workflow preflight failed");
   }
   return res.json();
 }

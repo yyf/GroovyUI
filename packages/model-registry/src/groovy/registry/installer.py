@@ -15,6 +15,7 @@ from groovy.registry.download import (
     copy_bundle_file,
     download_file,
 )
+from groovy.registry.install_progress import ByteProgressTracker
 from groovy.registry.models import InstallState, ModelManifest
 from groovy.registry.store import InstallStore
 from groovy.registry.studio_settings import StudioSettingsStore, inference_stub_active
@@ -51,14 +52,28 @@ class ModelInstaller:
         try:
             if cancelled():
                 return self.store.mark_cancelled(model_id)
-            self.store.mark_progress(model_id, "downloading", 0.05)
+            self.store.mark_progress(
+                model_id,
+                "downloading",
+                0.05,
+                phase="deps",
+                clear_bytes=True,
+                message="Starting install…",
+            )
             model_dir = self.project_dir / ".groovy" / "models" / model_id
             model_dir.mkdir(parents=True, exist_ok=True)
             if manifest.install.dev_stub:
                 time.sleep(0.05)
                 if cancelled():
                     return self.store.mark_cancelled(model_id)
-                self.store.mark_progress(model_id, "verifying", 0.7)
+                self.store.mark_progress(
+                    model_id,
+                    "verifying",
+                    0.7,
+                    phase="verifying",
+                    clear_bytes=True,
+                    message="Verifying stub install…",
+                )
                 return self.store.mark_ready(model_id)
 
             _install_python_deps(
@@ -70,33 +85,94 @@ class ModelInstaller:
             )
 
             weights = manifest.install.weights
+            weight_count = max(len(weights), 1)
             for index, weight in enumerate(weights):
                 if cancelled():
                     return self.store.mark_cancelled(model_id)
-                progress = 0.45 + (0.4 * (index + 1) / max(len(weights), 1))
-                self.store.mark_progress(model_id, "downloading", progress)
+                weight_label = f"Downloading weights {index + 1}/{len(weights)}"
+                range_start = 0.45 + (0.4 * index / weight_count)
+                range_end = 0.45 + (0.4 * (index + 1) / weight_count)
+                self.store.mark_progress(
+                    model_id,
+                    "downloading",
+                    range_start,
+                    phase="downloading",
+                    clear_bytes=True,
+                    message=weight_label,
+                )
                 bundle = weight.get("bundle")
                 if bundle:
                     filename = weight.get("filename") or str(bundle)
                     dest = model_dir / filename
                     copy_bundle_file(str(bundle), dest, expected_sha256=weight.get("sha256"))
+                    self.store.mark_progress(
+                        model_id,
+                        "downloading",
+                        range_end,
+                        phase="downloading",
+                        clear_bytes=True,
+                        message=f"Copied bundle {index + 1}/{len(weights)}",
+                    )
                     continue
                 url = weight.get("url")
                 if not url:
                     continue
                 filename = weight.get("filename") or _filename_from_url(url)
                 dest = model_dir / filename
+                tracker = ByteProgressTracker()
+
+                def _on_progress(
+                    bytes_done: int,
+                    bytes_total: int | None,
+                    *,
+                    _tracker: ByteProgressTracker = tracker,
+                    _start: float = range_start,
+                    _end: float = range_end,
+                    _label: str = weight_label,
+                ) -> None:
+                    _tracker.update(bytes_done, bytes_total)
+                    if not _tracker.should_emit():
+                        return
+                    self.store.mark_progress(
+                        model_id,
+                        "downloading",
+                        _tracker.fraction_in_range(_start, _end),
+                        phase="downloading",
+                        bytes_done=_tracker.bytes_done,
+                        bytes_total=_tracker.bytes_total,
+                        eta_seconds=_tracker.eta_seconds(),
+                        message=_label,
+                    )
+
                 download_file(
                     url,
                     dest,
                     expected_sha256=weight.get("sha256"),
                     hf_token=self._settings.hf_token(),
                     cancel_check=cancel_check,
+                    on_progress=_on_progress,
+                )
+                self.store.mark_progress(
+                    model_id,
+                    "downloading",
+                    range_end,
+                    phase="downloading",
+                    bytes_done=tracker.bytes_done or None,
+                    bytes_total=tracker.bytes_total,
+                    eta_seconds=0.0 if tracker.bytes_total else None,
+                    message=f"Downloaded weights {index + 1}/{len(weights)}",
                 )
 
             if cancelled():
                 return self.store.mark_cancelled(model_id)
-            self.store.mark_progress(model_id, "verifying", 0.92)
+            self.store.mark_progress(
+                model_id,
+                "verifying",
+                0.92,
+                phase="verifying",
+                clear_bytes=True,
+                message="Verifying imports and runtime…",
+            )
             _verify_imports(manifest, project_dir=self.project_dir)
             _verify_runtime(manifest, project_dir=self.project_dir)
             if manifest.install.weights or manifest.install.python_deps:
@@ -167,10 +243,24 @@ def _install_python_deps(
     if runtime_id == RUNTIME_PY311_DFN:
         if cancel_check and cancel_check():
             raise DownloadCancelled("Install cancelled before runtime provision")
-        store.mark_progress(model_id, "downloading", 0.2)
+        store.mark_progress(
+            model_id,
+            "downloading",
+            0.2,
+            phase="deps",
+            clear_bytes=True,
+            message="Provisioning AI runtime…",
+        )
 
         def _progress(phase: str, frac: float) -> None:
-            store.mark_progress(model_id, phase, max(0.2, min(0.85, float(frac))))
+            store.mark_progress(
+                model_id,
+                "downloading" if phase != "verifying" else phase,
+                max(0.2, min(0.85, float(frac))),
+                phase="deps" if phase != "verifying" else "verifying",
+                clear_bytes=True,
+                message="Provisioning AI runtime…" if phase != "verifying" else "Verifying runtime…",
+            )
 
         from groovy.registry.runtime_provision import provision_runtime
 
@@ -192,7 +282,14 @@ def _install_python_deps(
         version = str(dep.get("version", "")).strip()
         requirement = f"{package}{version}" if version else package
         progress = 0.12 + (0.28 * (index + 1) / total)
-        store.mark_progress(model_id, "downloading", progress)
+        store.mark_progress(
+            model_id,
+            "downloading",
+            progress,
+            phase="deps",
+            clear_bytes=True,
+            message=f"Installing Python deps {index + 1}/{total}: {package}",
+        )
         no_deps = bool(dep.get("no_deps"))
         _run_pip_install(requirement, no_deps=no_deps, cancel_check=cancel_check)
     # f5-tts (and occasionally other Hub packages) declare a dependency on an
