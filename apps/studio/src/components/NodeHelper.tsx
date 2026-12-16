@@ -143,6 +143,7 @@ type Props = {
   showApiStatus?: boolean;
   /** When true, show Studio settings in the Inspector instead of node/empty state. */
   showStudioSettings?: boolean;
+  settingsFocusInferenceNonce?: number;
   /** When true, show Template licenses in the Inspector (studio dev mode). */
   showTemplateLicenses?: boolean;
   onSettingsChange?: (settings: StudioSettings) => void;
@@ -185,6 +186,7 @@ export default function NodeHelper({
   showAbout = false,
   showApiStatus = false,
   showStudioSettings = false,
+  settingsFocusInferenceNonce = 0,
   showTemplateLicenses = false,
   onSettingsChange,
   onForceRebuildNext,
@@ -350,6 +352,7 @@ export default function NodeHelper({
       <SettingsDrawer
         onSettingsChange={onSettingsChange}
         onForceRebuildNext={onForceRebuildNext}
+        focusInferenceNonce={settingsFocusInferenceNonce}
       />
     );
   }

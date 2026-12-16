@@ -11,6 +11,8 @@ from groovy.registry.download import download_file
 
 
 class _EmptyBodyResponse:
+    headers: dict[str, str] = {}
+
     def __enter__(self) -> _EmptyBodyResponse:
         return self
 
@@ -22,6 +24,8 @@ class _EmptyBodyResponse:
 
 
 class _JsonListResponse:
+    headers: dict[str, str] = {}
+
     def __enter__(self) -> _JsonListResponse:
         return self
 

@@ -44,6 +44,11 @@ class InstallStore:
             progress=1.0,
             installed_at=datetime.now(UTC).isoformat(),
             error=None,
+            phase="ready",
+            bytes_done=None,
+            bytes_total=None,
+            eta_seconds=0.0,
+            message="Ready",
         )
         marker = self.root / model_id / "installed.json"
         marker.parent.mkdir(parents=True, exist_ok=True)
@@ -55,6 +60,9 @@ class InstallStore:
         state.status = "failed"
         state.error = error
         state.progress = 0.0
+        state.phase = "failed"
+        state.eta_seconds = None
+        state.message = error
         return self.update(state)
 
     def mark_cancelled(self, model_id: str, message: str = "Install cancelled") -> InstallState:
@@ -62,13 +70,45 @@ class InstallStore:
         state.status = "cancelled"
         state.error = message
         state.progress = 0.0
+        state.phase = "cancelled"
+        state.eta_seconds = None
+        state.message = message
         return self.update(state)
 
-    def mark_progress(self, model_id: str, status: str, progress: float) -> InstallState:
+    def mark_progress(
+        self,
+        model_id: str,
+        status: str,
+        progress: float,
+        *,
+        phase: str | None = None,
+        bytes_done: int | None = None,
+        bytes_total: int | None = None,
+        eta_seconds: float | None = None,
+        message: str | None = None,
+        clear_bytes: bool = False,
+    ) -> InstallState:
         state = self.get(model_id)
         state.status = status
         state.progress = progress
         state.error = None
+        if phase is not None:
+            state.phase = phase
+        elif state.phase is None:
+            state.phase = status
+        if clear_bytes:
+            state.bytes_done = None
+            state.bytes_total = None
+            state.eta_seconds = None
+        else:
+            if bytes_done is not None:
+                state.bytes_done = bytes_done
+            if bytes_total is not None:
+                state.bytes_total = bytes_total
+            if eta_seconds is not None:
+                state.eta_seconds = eta_seconds
+        if message is not None:
+            state.message = message
         return self.update(state)
 
     def clear(self, model_id: str) -> InstallState:

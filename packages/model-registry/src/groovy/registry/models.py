@@ -99,3 +99,9 @@ class InstallState(BaseModel):
     error: str | None = None
     progress: float = 0.0
     installed_at: str | None = None
+    # Honest cold-install UX: phase / bytes / ETA (optional; older clients ignore).
+    phase: str | None = None
+    bytes_done: int | None = None
+    bytes_total: int | None = None
+    eta_seconds: float | None = None
+    message: str | None = None

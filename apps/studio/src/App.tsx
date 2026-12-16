@@ -25,6 +25,7 @@ import {
   fetchAudioFileMeta,
   fetchCacheMetrics,
   fetchStudioSettings,
+  fetchWorkflowPreflight,
   fetchWorkflowValidation,
   fetchTemplate,
   fetchModelCard,
@@ -84,7 +85,16 @@ import {
   renderLedTone,
   type StatusLedSpec,
 } from "./components/StatusLeds";
+import HeroLoopCoach, { isAuditionableCoachNode } from "./components/HeroLoopCoach";
+import InstallActivityBar, { type ActiveInstall } from "./components/InstallActivityBar";
+import RenderPreflightDialog from "./components/RenderPreflightDialog";
 import RenderActivityBar from "./components/RenderActivityBar";
+import {
+  decideRenderPreflight,
+  preflightContinueSessionKey,
+  workflowPreflightFingerprint,
+  type WorkflowPreflightCheck,
+} from "./renderPreflight";
 import { AuditionContext } from "./context/AuditionContext";
 import { PreviewVideoSizeContext } from "./context/PreviewVideoSizeContext";
 import { TrajectoryEditContext } from "./context/TrajectoryEditContext";
@@ -114,7 +124,14 @@ import {
   nodeTimingPercents,
   slowAiDownloadLabel,
 } from "./renderActivity";
-import type { JobState, ModelBrowserLaunch, NodeRenderStatus, NodeSchema, Workflow } from "./types";
+import type {
+  JobState,
+  ModelBrowserLaunch,
+  NodeRenderStatus,
+  NodeSchema,
+  Workflow,
+  WorkflowPreflight,
+} from "./types";
 import GatedModelAccessGuide from "./components/GatedModelAccessGuide";
 import {
   firstGatedModelId,
@@ -255,6 +272,17 @@ export default function App() {
   const [complianceWarnings, setComplianceWarnings] = useState(0);
   const [complianceFastPath, setComplianceFastPath] = useState(false);
   const [inferenceStubActive, setInferenceStubActive] = useState(false);
+  const [activeInstalls, setActiveInstalls] = useState<Record<string, ActiveInstall>>({});
+  const [settingsFocusInferenceNonce, setSettingsFocusInferenceNonce] = useState(0);
+  const [forceRenderCoachNonce, setForceRenderCoachNonce] = useState(0);
+  const [highlightRender, setHighlightRender] = useState(false);
+  const [renderPreflight, setRenderPreflight] = useState<{
+    mode: "block" | "warn";
+    preflight: WorkflowPreflight;
+    issues: WorkflowPreflightCheck[];
+    fingerprint: string;
+    resume: { targetNodeId?: string; renderAll: boolean; autoAudition: boolean };
+  } | null>(null);
   const [forceRebuildNext, setForceRebuildNext] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
   /** Lightweight React Flow dots grid — off by default; toggle with `g` (or `'`). */
@@ -343,6 +371,27 @@ export default function App() {
     recordActivationMilestone("playback_failed", { reason });
     setStatus("Render complete — click Play now to audition");
   }, []);
+
+  const reportInstallActivity = useCallback(
+    (modelId: string, state: import("./types").ModelInstallState, modelName?: string) => {
+      setActiveInstalls((prev) => {
+        const existing = prev[modelId];
+        const next: ActiveInstall = {
+          modelId,
+          name: modelName || existing?.name || modelId,
+          state,
+          updatedAt: Date.now(),
+        };
+        if (state.status === "ready" || state.status === "failed" || state.status === "cancelled") {
+          const cleared = { ...prev };
+          delete cleared[modelId];
+          return cleared;
+        }
+        return { ...prev, [modelId]: next };
+      });
+    },
+    [],
+  );
 
   const openModelBrowser = useCallback((launch?: ModelBrowserLaunch | null) => {
     setModelBrowserLaunch(launch ?? null);
@@ -915,7 +964,7 @@ export default function App() {
     setHelperOpen(true);
   }, [focusMode, selectionKey]);
 
-  const openStudioSettings = useCallback(() => {
+  const openStudioSettings = useCallback((opts?: { focusInference?: boolean }) => {
     if (focusMode) return;
     aboutOpenedAtSelectionRef.current = selectionKey;
     setInspectorAbout(false);
@@ -923,6 +972,9 @@ export default function App() {
     setInspectorTemplateLicenses(false);
     setInspectorStudioSettings(true);
     setHelperOpen(true);
+    if (opts?.focusInference) {
+      setSettingsFocusInferenceNonce((n) => n + 1);
+    }
   }, [focusMode, selectionKey]);
 
   const openTemplateLicenses = useCallback(() => {
@@ -1134,7 +1186,12 @@ export default function App() {
   );
 
   const runRender = useCallback(
-    async (targetNodeId?: string, renderAll = false, autoAudition = false) => {
+    async (
+      targetNodeId?: string,
+      renderAll = false,
+      autoAudition = false,
+      options?: { skipPreflight?: boolean },
+    ) => {
       if (!workflow) return false;
       const singleTarget = targetNodeId ?? resolveTargetNode(workflow, selectedNodeId);
       let targets = withAuthenticityRenderTargets(
@@ -1231,6 +1288,41 @@ export default function App() {
             setStatus(`Set up Hugging Face access for ${gatedAccessFor(gatedId)?.name ?? gatedId}`);
             setRunning(false);
             return false;
+          }
+        }
+
+        if (!options?.skipPreflight && !inferenceStubActive) {
+          try {
+            const preflight = await fetchWorkflowPreflight(workflow);
+            const fingerprint = workflowPreflightFingerprint(workflow, preflight);
+            let warnedFingerprint: string | null = null;
+            try {
+              warnedFingerprint = sessionStorage.getItem(preflightContinueSessionKey(fingerprint));
+            } catch {
+              warnedFingerprint = null;
+            }
+            const decision = decideRenderPreflight(preflight, {
+              fingerprint,
+              warnedFingerprint,
+            });
+            if (decision.action === "block" || decision.action === "warn") {
+              setRenderPreflight({
+                mode: decision.action,
+                preflight: decision.preflight,
+                issues: decision.action === "block" ? decision.errors : decision.warnings,
+                fingerprint,
+                resume: { targetNodeId, renderAll, autoAudition },
+              });
+              setStatus(
+                decision.action === "block"
+                  ? "Render blocked — fix preflight issues first"
+                  : "Heavy template — confirm machine preflight",
+              );
+              setRunning(false);
+              return false;
+            }
+          } catch {
+            // Preflight is advisory for light paths; continue if the endpoint fails.
           }
         }
 
@@ -1610,7 +1702,10 @@ export default function App() {
   const playSelectedNode = useCallback(() => {
     if (running || !workflow || !selectedNodeId) return;
     if (!nodeHasTransportAudition(selectedNodeId)) {
-      setStatus("Render this node first");
+      setStatus("Render first, then Play — Play only auditions cached PCM");
+      setForceRenderCoachNonce((n) => n + 1);
+      setHighlightRender(true);
+      window.setTimeout(() => setHighlightRender(false), 2400);
       return;
     }
     auditionTargetRef.current = selectedNodeId;
@@ -2661,9 +2756,15 @@ export default function App() {
           });
         },
         onInstallProgress: (model, index, total, state) => {
+          reportInstallActivity(model.modelId, state, model.name);
           const percent = Math.round((state.progress ?? 0) * 100);
+          const detail =
+            state.message?.trim() ||
+            (state.eta_seconds != null
+              ? `ETA ~${Math.round(state.eta_seconds)}s`
+              : `${percent}%`);
           setStatus(
-            `Installing ${model.name || model.modelId} (${index + 1}/${total}) — ${percent}%`,
+            `Installing ${model.name || model.modelId} (${index + 1}/${total}) — ${detail}`,
           );
         },
         renderPreview: async () => {
@@ -2688,7 +2789,7 @@ export default function App() {
       setStatus(`Fast path stopped: ${formatJobError(String(err))}`);
       throw err;
     }
-  }, [runRender]);
+  }, [runRender, reportInstallActivity]);
 
   const stopFastPathInstall = useCallback(() => {
     fastPathStopRef.current = true;
@@ -2887,6 +2988,7 @@ export default function App() {
           generateOpenNonce={generateOpenNonce}
           complianceWarnings={complianceWarnings}
           inferenceStubActive={inferenceStubActive}
+          onStubInferenceClick={() => openStudioSettings({ focusInference: true })}
           onModelBrowser={() => openModelBrowser()}
           onCompliance={() => setComplianceOpen(true)}
           onShareWorkflow={() => void handleShareWorkflow()}
@@ -2906,6 +3008,20 @@ export default function App() {
             onOpenStudioSettings: openStudioSettings,
             onOpenTemplateLicenses: openTemplateLicenses,
           }}
+        />
+        <HeroLoopCoach
+          stubActive={inferenceStubActive}
+          showRenderCoach={
+            Boolean(
+              selectedNodeId &&
+                selectedNode &&
+                isAuditionableCoachNode(selectedNode.type) &&
+                !nodeHasTransportAudition(selectedNodeId),
+            )
+          }
+          forceRenderCoachNonce={forceRenderCoachNonce}
+          onOpenInferenceSettings={() => openStudioSettings({ focusInference: true })}
+          onRender={() => void runRender()}
         />
         <div
           className={[
@@ -3180,6 +3296,7 @@ export default function App() {
                 showAbout={inspectorAbout}
                 showApiStatus={inspectorApiStatus}
                 showStudioSettings={inspectorStudioSettings}
+                settingsFocusInferenceNonce={settingsFocusInferenceNonce}
                 showTemplateLicenses={inspectorTemplateLicenses}
                 onSettingsChange={handleStudioSettingsChange}
                 onForceRebuildNext={() => setForceRebuildNext(true)}
@@ -3193,6 +3310,62 @@ export default function App() {
             </SidePanel>
           ) : null}
         </div>
+        <RenderPreflightDialog
+          open={Boolean(renderPreflight)}
+          mode={renderPreflight?.mode ?? "warn"}
+          preflight={
+            renderPreflight?.preflight ?? {
+              download: { known_mb: 0, unknown_models: [], already_installed: [] },
+              peak_vram_gb: 0,
+              render_time: {
+                basis_audio_seconds: 60,
+                low_seconds: 0,
+                high_seconds: 0,
+                confidence: "rough",
+                note: "",
+              },
+              models: [],
+              nodes: [],
+              checks: [],
+            }
+          }
+          issues={renderPreflight?.issues ?? []}
+          onCancel={() => setRenderPreflight(null)}
+          onContinue={
+            renderPreflight?.mode === "warn"
+              ? () => {
+                  const pending = renderPreflight;
+                  try {
+                    sessionStorage.setItem(
+                      preflightContinueSessionKey(pending.fingerprint),
+                      pending.fingerprint,
+                    );
+                  } catch {
+                    // ignore
+                  }
+                  setRenderPreflight(null);
+                  void runRender(
+                    pending.resume.targetNodeId,
+                    pending.resume.renderAll,
+                    pending.resume.autoAudition,
+                    { skipPreflight: true },
+                  );
+                }
+              : undefined
+          }
+          onOpenSettings={() => {
+            setRenderPreflight(null);
+            openStudioSettings({ focusInference: true });
+          }}
+          onOpenModelBrowser={() => {
+            setRenderPreflight(null);
+            openModelBrowser();
+          }}
+        />
+        <InstallActivityBar
+          installs={Object.values(activeInstalls)}
+          onOpenBrowser={() => openModelBrowser()}
+        />
         <RenderActivityBar
           running={running}
           nodeLabel={currentNodeLabel}
@@ -3218,6 +3391,7 @@ export default function App() {
           onRenderAll={() => void runRender(undefined, true)}
           onPlay={playSelectedNode}
           auditionNonce={auditionNonce}
+          highlightRender={highlightRender}
           onPlaybackStarted={handlePlaybackStarted}
           onPlaybackFailed={handlePlaybackFailed}
         />
@@ -3264,6 +3438,7 @@ export default function App() {
           onDropModel={handleDropModel}
           onApplyWorkflow={applyGeneratedWorkflow}
           onOpenCompliance={() => setComplianceOpen(true)}
+          onInstallActivity={reportInstallActivity}
           launch={modelBrowserLaunch}
           filterNodeType={
             modelPickTarget

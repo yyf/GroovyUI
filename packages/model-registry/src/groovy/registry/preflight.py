@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from groovy.registry.gated_models import gated_model_ids_in_workflow
 from groovy.registry.machine import (
     build_machine_checks,
     missing_verify_imports_for_models,
@@ -115,11 +116,22 @@ def estimate_workflow_preflight(workflow: Workflow, registry: Any) -> dict[str, 
             "uv_available": False,
         }
     )
+    gated_ids = gated_model_ids_in_workflow(workflow)
+    hf_token_set = False
+    if project_dir is not None:
+        try:
+            from groovy.registry.studio_settings import StudioSettingsStore
+
+            hf_token_set = bool(StudioSettingsStore(project_dir).hf_token())
+        except Exception:
+            hf_token_set = False
     checks = build_machine_checks(
         known_download_mb=known_download_mb,
         peak_vram_gb=peak_vram_gb,
         machine=machine,
         missing_verify_imports=missing_verify_imports_for_models(missing_manifests),
+        gated_model_ids=gated_ids,
+        hf_token_set=hf_token_set,
     )
 
     return {
@@ -140,5 +152,7 @@ def estimate_workflow_preflight(workflow: Workflow, registry: Any) -> dict[str, 
         "models": model_rows,
         "nodes": estimated_nodes,
         "machine": machine,
+        "gated_model_ids": gated_ids,
+        "hf_token_set": hf_token_set,
         "checks": checks,
     }

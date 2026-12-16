@@ -562,7 +562,14 @@ body {
   color: #c4b48a;
   border: 1px solid rgba(196, 180, 138, 0.4);
   background: rgba(196, 180, 138, 0.08);
+  border-radius: 0;
+  cursor: pointer;
   user-select: none;
+}
+
+.top-bar__stub-pill:hover {
+  background: rgba(196, 180, 138, 0.18);
+  color: #e8d9b0;
 }
 
 .top-bar .studio-menu {
@@ -4513,6 +4520,255 @@ body {
   color: var(--text-muted);
 }
 
+.install-activity {
+  border-top: 1px solid var(--border-dim);
+  background: rgba(15, 23, 42, 0.92);
+  padding: 6px 12px 8px;
+}
+
+.install-activity__main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.install-activity__spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: render-activity-spin 0.9s linear infinite;
+}
+
+.install-activity__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.install-activity__label {
+  font-size: 12px;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.install-activity__meta {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.install-activity__open {
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 0;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.install-activity__open:hover {
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+.install-activity__bar {
+  margin-top: 6px;
+  height: 2px;
+  border-radius: var(--radius-none);
+  background: var(--border-rule);
+  overflow: hidden;
+  position: relative;
+}
+
+.install-activity__bar::after {
+  content: "";
+  display: block;
+  height: 100%;
+  width: var(--install-pct, 0%);
+  background: var(--accent);
+  border-radius: inherit;
+  transition: width 0.2s linear;
+}
+
+.install-activity__bar[data-indeterminate="true"]::after {
+  width: 35%;
+  animation: render-activity-indeterminate 1.4s ease-in-out infinite;
+}
+
+.install-activity__hint {
+  margin: 4px 0 0;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.hero-loop-coach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--border-dim);
+  background: rgba(30, 41, 59, 0.95);
+  padding: 8px 12px;
+}
+
+.hero-loop-coach__text {
+  margin: 0;
+  flex: 1;
+  min-width: 200px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+.hero-loop-coach__text strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.hero-loop-coach__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.hero-loop-coach__primary {
+  border: 1px solid var(--accent);
+  background: rgba(56, 189, 248, 0.15);
+  color: var(--text-primary);
+  border-radius: 0;
+  padding: 4px 10px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.hero-loop-coach__primary:hover {
+  background: rgba(56, 189, 248, 0.28);
+}
+
+.hero-loop-coach__secondary {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.hero-loop-coach__secondary:hover {
+  color: var(--text-secondary);
+}
+
+.transport__render--coach-pulse {
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.55);
+}
+
+.render-preflight-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(2, 6, 23, 0.55);
+  padding: 16px;
+}
+
+.render-preflight-dialog {
+  width: min(480px, 100%);
+  border: 1px solid var(--border-dim);
+  background: var(--bg-panel, #0f172a);
+  color: var(--text-primary);
+  padding: 16px 18px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.render-preflight-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.render-preflight-dialog__lead {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.render-preflight-dialog__issues {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.render-preflight-dialog__issues li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-dim);
+  font-size: 12px;
+}
+
+.render-preflight-dialog__issues li[data-severity="error"] {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(127, 29, 29, 0.2);
+}
+
+.render-preflight-dialog__issues li[data-severity="warning"] {
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(120, 53, 15, 0.18);
+}
+
+.render-preflight-dialog__issues strong {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.render-preflight-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.render-preflight-dialog__actions button {
+  border: 1px solid var(--border-dim);
+  background: transparent;
+  color: var(--text-secondary);
+  border-radius: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.render-preflight-dialog__actions button:hover {
+  color: var(--text-primary);
+}
+
+.render-preflight-dialog__primary {
+  border-color: var(--accent) !important;
+  background: rgba(56, 189, 248, 0.15) !important;
+  color: var(--text-primary) !important;
+}
+
 /* Mission-control status LEDs (API / RND / CVS) */
 .status-leds {
   display: flex;
@@ -7668,6 +7924,19 @@ body {
 
 .model-card--external {
   border-color: #3a4660;
+}
+
+.model-card__progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 6px 0 2px;
+}
+
+.model-card__progress-detail {
+  margin: 0;
+  font-size: 11px;
+  color: var(--text-muted);
 }
 
 .model-card__progress {

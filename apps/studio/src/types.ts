@@ -261,6 +261,12 @@ export type ModelInstallState = {
   error?: string | null;
   progress?: number;
   installed_at?: string | null;
+  /** Finer phase: deps | downloading | verifying | ready | … */
+  phase?: string | null;
+  bytes_done?: number | null;
+  bytes_total?: number | null;
+  eta_seconds?: number | null;
+  message?: string | null;
 };
 
 export type NodeSchema = {
@@ -433,10 +439,15 @@ export type LicenseScanSummary = ComplianceSummary & {
       severity: "ok" | "warning" | "error";
       message: string;
     }>;
+    gated_model_ids?: string[];
+    hf_token_set?: boolean;
   };
   scan_ok: boolean;
   agent: string;
 };
+
+/** Standalone workflow preflight (same payload as license-scan.preflight). */
+export type WorkflowPreflight = NonNullable<LicenseScanSummary["preflight"]>;
 
 export type BatchRenderResult = {
   input_dir: string;

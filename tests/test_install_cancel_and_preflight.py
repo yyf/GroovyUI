@@ -17,6 +17,8 @@ def test_download_file_honors_cancel_check(tmp_path: Path, monkeypatch: pytest.M
     chunks = [b"chunk-one", b"chunk-two", b"chunk-three"]
 
     class FakeResponse:
+        headers = {}
+
         def __enter__(self):
             return self
 
@@ -83,6 +85,44 @@ def test_build_machine_checks_warns_on_tight_vram() -> None:
     assert by_code["RUNTIME_NEEDS_INSTALL"]["severity"] == "warning"
 
 
+def test_build_machine_checks_flags_missing_hf_token() -> None:
+    checks = build_machine_checks(
+        known_download_mb=10,
+        peak_vram_gb=2,
+        machine={
+            "disk_free_mb": 50_000,
+            "vram_available_gb": 8,
+            "vram_source": "cuda:test",
+            "torch_cuda_available": True,
+            "ram_available_gb": 16,
+            "uv_available": True,
+        },
+        missing_verify_imports=[],
+        gated_model_ids=["stable-audio-3-small-music"],
+        hf_token_set=False,
+    )
+    by_code = {check["code"]: check for check in checks}
+    assert by_code["HF_TOKEN_MISSING"]["severity"] == "error"
+
+
+def test_build_machine_checks_warns_ram_tight_without_cuda() -> None:
+    checks = build_machine_checks(
+        known_download_mb=10,
+        peak_vram_gb=12,
+        machine={
+            "disk_free_mb": 50_000,
+            "vram_available_gb": None,
+            "vram_source": "unknown",
+            "torch_cuda_available": False,
+            "ram_available_gb": 6,
+            "uv_available": True,
+        },
+        missing_verify_imports=[],
+    )
+    by_code = {check["code"]: check for check in checks}
+    assert by_code["RAM_TIGHT"]["severity"] == "warning"
+
+
 def test_preflight_includes_machine_and_checks(tmp_path: Path) -> None:
     registry = ModelRegistry(tmp_path)
     workflow = Workflow(
@@ -100,6 +140,37 @@ def test_preflight_includes_machine_and_checks(tmp_path: Path) -> None:
     assert any(check["code"].startswith("DISK_") for check in preflight["checks"])
     assert any(check["code"].startswith("VRAM_") for check in preflight["checks"])
     assert any(check["code"].startswith("RUNTIME_") for check in preflight["checks"])
+
+
+def test_workflow_preflight_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GROOVY_PROJECT_DIR", str(tmp_path))
+    main.PROJECT_DIR = tmp_path
+    main._registry = ModelRegistry(tmp_path)
+    client = TestClient(main.app)
+    res = client.post(
+        "/api/workflow/preflight",
+        json={
+            "workflow": {
+                "schema_version": "1.0.0",
+                "groovy_version": "0.1.0",
+                "id": "api-preflight",
+                "metadata": {"title": "API preflight"},
+                "nodes": [
+                    {
+                        "id": "n1",
+                        "type": "GenerateAudio",
+                        "widgets": {"model": "stable-audio-3-small-music"},
+                    }
+                ],
+                "links": [],
+            }
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert "checks" in body
+    assert "stable-audio-3-small-music" in body.get("gated_model_ids", [])
+    assert any(check["code"] == "HF_TOKEN_MISSING" for check in body["checks"])
 
 
 def test_probe_machine_never_raises(tmp_path: Path) -> None:

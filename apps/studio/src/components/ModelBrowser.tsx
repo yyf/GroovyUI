@@ -43,6 +43,7 @@ import {
   clearanceChecklistForModel,
   clearanceChecklistRows,
 } from "../clearanceChecklist";
+import { installStatusDetail } from "../installProgressFormat";
 
 function openModelRequestIssue(
   prefill: Parameters<typeof buildModelRequestIssueUrl>[0],
@@ -59,6 +60,8 @@ type Props = {
   onDropModel?: (modelId: string, nodeType: string) => void;
   onApplyWorkflow?: (workflow: Workflow) => void;
   onOpenCompliance?: () => void;
+  /** Bubble live install progress to studio chrome (sticky strip). */
+  onInstallActivity?: (modelId: string, state: ModelInstallState, modelName?: string) => void;
   initialMode?: "search" | "recommend" | "workflow" | "discover" | "plan";
   /** When browsing from a node's MODEL_REF widget, filter to compatible models. */
   filterNodeType?: string | null;
@@ -133,7 +136,14 @@ function filterModelsForNode(models: ModelCard[], nodeType: string | null | unde
   return models.filter((model) => model.compatible_nodes.includes(nodeType));
 }
 
-function installStatusLabel(status: string, progress?: number): string {
+function installStatusLabel(
+  status: string,
+  progress?: number,
+  live?: ModelInstallState | null,
+): string {
+  if (live && (status === "downloading" || status === "verifying" || status === "cancelling")) {
+    return installStatusDetail(live);
+  }
   if (status === "downloading") {
     return progress != null ? `Downloading ${Math.round(progress * 100)}%` : "Downloading…";
   }
@@ -334,6 +344,7 @@ export default function ModelBrowser({
   onDropModel,
   onApplyWorkflow,
   onOpenCompliance,
+  onInstallActivity,
   initialMode,
   filterNodeType,
   launch,
@@ -617,6 +628,7 @@ export default function ModelBrowser({
         modelId,
         (state) => {
           setInstallProgress((prev) => ({ ...prev, [modelId]: state }));
+          onInstallActivity?.(modelId, state);
         },
         { shouldStop: () => installStopRef.current },
       );
@@ -701,6 +713,7 @@ export default function ModelBrowser({
             model.id,
             (state) => {
               setInstallProgress((prev) => ({ ...prev, [model.id]: state }));
+              onInstallActivity?.(model.id, state, model.name);
             },
             { shouldStop: () => installStopRef.current },
           );
@@ -1002,7 +1015,7 @@ export default function ModelBrowser({
                         <span>{model.name}</span>
                         <span className={`pill pill--${ready ? "ready" : installing ? "neutral" : "warning"}`}>
                           {installing
-                            ? installStatusLabel(live?.status ?? "downloading", live?.progress)
+                            ? installStatusLabel(live?.status ?? "downloading", live?.progress, live)
                             : ready
                               ? "ready"
                               : modelNeedsReinstall(model)
@@ -1531,7 +1544,11 @@ export default function ModelBrowser({
                             {isDraftModel(model)
                               ? "draft"
                               : isInstalling
-                                ? installStatusLabel(liveProgress?.status ?? "downloading", progress)
+                                ? installStatusLabel(
+                                    liveProgress?.status ?? "downloading",
+                                    progress,
+                                    liveProgress,
+                                  )
                                 : status}
                           </span>
                         </div>
@@ -1572,8 +1589,18 @@ export default function ModelBrowser({
                           <p className="model-card__tags">{tags.slice(0, 6).map((tag) => `#${tag}`).join(" ")}</p>
                         ) : null}
                         {isInstalling && progress != null ? (
-                          <div className="model-card__progress" aria-hidden>
-                            <div className="model-card__progress-bar" style={{ width: `${Math.round(progress * 100)}%` }} />
+                          <div className="model-card__progress-wrap">
+                            <div className="model-card__progress" aria-hidden>
+                              <div
+                                className="model-card__progress-bar"
+                                style={{ width: `${Math.round(progress * 100)}%` }}
+                              />
+                            </div>
+                            {liveProgress ? (
+                              <p className="model-card__progress-detail">
+                                {installStatusDetail(liveProgress)}
+                              </p>
+                            ) : null}
                           </div>
                         ) : null}
                         <div className="model-card__actions">

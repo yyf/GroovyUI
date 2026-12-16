@@ -17,6 +17,7 @@ type Props = {
   generateOpenNonce?: number;
   complianceWarnings: number;
   inferenceStubActive?: boolean;
+  onStubInferenceClick?: () => void;
   onModelBrowser: () => void;
   onCompliance: () => void;
   onShareWorkflow: () => void;
@@ -47,6 +48,7 @@ export default function StudioTopBar({
   generateOpenNonce = 0,
   complianceWarnings,
   inferenceStubActive = false,
+  onStubInferenceClick,
   onModelBrowser,
   onCompliance,
   onShareWorkflow,
@@ -99,12 +101,14 @@ export default function StudioTopBar({
         </div>
         <div className="top-bar__tools">
           {inferenceStubActive ? (
-            <span
+            <button
+              type="button"
               className="top-bar__stub-pill"
-              title="Stub inference is active — AI nodes use stand-ins, not real weights. Change in Settings → Inference."
+              title="Stub inference is active — AI nodes use stand-ins, not real weights. Click to open Settings → Inference."
+              onClick={onStubInferenceClick}
             >
               Stub inference
-            </span>
+            </button>
           ) : null}
           <button
             type="button"

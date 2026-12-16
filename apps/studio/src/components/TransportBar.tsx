@@ -69,6 +69,8 @@ type Props = {
   onRenderAll?: () => void;
   onPlay: () => void;
   auditionNonce?: number;
+  /** Briefly highlight Render when Play was pressed with no cache. */
+  highlightRender?: boolean;
   onPlaybackStarted?: () => void;
   onPlaybackFailed?: (reason: string) => void;
 };
@@ -89,6 +91,7 @@ export default function TransportBar({
   onRenderAll,
   onPlay,
   auditionNonce = 0,
+  highlightRender = false,
   onPlaybackStarted,
   onPlaybackFailed,
 }: Props) {
@@ -574,7 +577,7 @@ export default function TransportBar({
           </div>
           <button
             type="button"
-            className="transport__render"
+            className={`transport__render${highlightRender ? " transport__render--coach-pulse" : ""}`}
             onClick={onRender}
             disabled={running}
             title="Render selected node chain"
