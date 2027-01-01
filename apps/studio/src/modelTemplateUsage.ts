@@ -18,6 +18,7 @@ export const MODEL_TEMPLATE_USAGE: Record<string, string[]> = {
   "mrt2_small": ["text-to-midi"],
   "openunmix-umx": ["demucs-vs-openunmix"],
   "stable-audio-open-small": ["layered-music-sfx"],
+  "stem-fission-v1-small": ["demucs-vs-openunmix"],
   "step-audio-editx": ["tts-emotion-edit"],
   "whisper-large-v3-turbo": ["asr-benchmark-wer-cer", "isolate-vocals-to-transcribe", "isolate-vocals-to-transcribe-translate"],
   "whisper-small-en": ["asr-benchmark-wer-cer"],

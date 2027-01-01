@@ -464,8 +464,8 @@ def _run_pip_install(
         raise RuntimeError(
             "Spleeter needs TensorFlow + Python <3.12 (PyPI: python_requires <3.12). "
             f"This venv is Python {py_major}.{py_minor}. "
-            "For Real stem A/B on Mac install openunmix-umx (PyTorch) or demucs-v4 "
-            "from Model Browser — not spleeter-2stems."
+            "For Real stem A/B on Mac install openunmix-umx, stem-fission-v1-small, "
+            "or demucs-v4 from Model Browser — not spleeter-2stems."
         )
 
     if shutil.which("uv"):
@@ -560,7 +560,7 @@ def _human_error(error: str) -> str:
         if "spleeter" in lowered or "tensorflow" in lowered:
             return (
                 "Spleeter/TensorFlow need Python <3.12 — not supported in this venv. "
-                "Install openunmix-umx or demucs-v4 for Real stem separation on Mac."
+                "Install openunmix-umx, stem-fission-v1-small, or demucs-v4 for Real stem separation on Mac."
             )
         return "Python dependency install failed — retry from Model Browser (Cmd+K)."
     if "inference runtime not ready" in lowered or "not importable after install" in lowered:

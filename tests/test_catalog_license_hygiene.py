@@ -65,6 +65,16 @@ def test_known_license_corrections() -> None:
     assert uvr is not None
     assert uvr.license.attribution_required is True
 
+    fission = catalog.get("stem-fission-v1-small")
+    assert fission is not None
+    assert fission.license.spdx == "MIT"
+    assert fission.license.code_spdx == "MIT"
+    assert fission.license.commercial_ok is True
+    assert fission.license.confidence >= 0.8
+    notes = (fission.license.notes or "").lower()
+    assert "pupum2d" in notes
+    assert "mit" in notes
+
     seamless = catalog.get("seamless-m4t-v2-large")
     assert seamless is not None
     assert seamless.license.code_spdx == "MIT"

@@ -35,6 +35,7 @@ describe("templatesVisibleInUi", () => {
     bundled("prompt-modular-synth"),
     bundled("moving-clouds", "Moving Clouds"),
     bundled("rutt-etra-scan", "Rutt/Etra Scan Processor"),
+    bundled("shepard-av-illusion", "Shepard AV Illusion"),
     bundled("shepard-tone", "Shepard Tone"),
     bundled("simple-fm-synth"),
     bundled("ace-step-1.5"),
@@ -91,6 +92,7 @@ describe("templatesVisibleInUi", () => {
       "podcast-denoise",
       "prompt-modular-synth",
       "rutt-etra-scan", // title Rutt/Etra Scan Processor
+      "shepard-av-illusion", // title Shepard AV Illusion
       "shepard-tone", // title Shepard Tone
       "text-to-midi",
       "text-to-video",
@@ -158,6 +160,7 @@ describe("templatesVisibleInUi", () => {
       "rave-timbre-transfer",
       "rutt-etra-scan",
       "script-to-vo-master",
+      "shepard-av-illusion",
       "shepard-tone",
       "song-cover-remix",
       "stable-audio",
@@ -337,6 +340,12 @@ describe("groupBundledTemplatesByDomain", () => {
     expect(FEATURED_BUNDLED_TEMPLATE_IDS).toContain("shepard-tone");
   });
 
+  it("maps shepard-av-illusion to Modular Synth", () => {
+    expect(domainIdForTemplate("shepard-av-illusion")).toBe("modular");
+    expect(STANDARD_BUNDLED_TEMPLATE_IDS).toContain("shepard-av-illusion");
+    expect(FEATURED_BUNDLED_TEMPLATE_IDS).toContain("shepard-av-illusion");
+  });
+
   it("maps rutt-etra-scan to Modular Synth", () => {
     expect(domainIdForTemplate("rutt-etra-scan")).toBe("modular");
     expect(STANDARD_BUNDLED_TEMPLATE_IDS).toContain("rutt-etra-scan");
@@ -439,6 +448,8 @@ describe("isNodeVisibleInStudio", () => {
     expect(STANDARD_MODE_NODE_TYPES).toContain("GenerateVideo");
     expect(STANDARD_MODE_NODE_TYPES).toContain("GenerateImage");
     expect(STANDARD_MODE_NODE_TYPES).toContain("GenerateMidi");
+    expect(STANDARD_MODE_NODE_TYPES).toContain("AudioToMIDI");
+    expect(isNodeVisibleInStudio("AudioToMIDI")).toBe(true);
     expect(STANDARD_MODE_NODE_TYPES).toContain("PreviewMidi");
     expect(STANDARD_MODE_NODE_TYPES).toContain("SaveMidi");
     expect(STANDARD_MODE_NODE_TYPES).toContain("SynthMidi");
