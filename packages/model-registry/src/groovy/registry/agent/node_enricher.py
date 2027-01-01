@@ -108,7 +108,9 @@ NODE_HINTS: dict[str, dict[str, Any]] = {
     },
     "SeparateStems": {
         "description": "Split music into stems (vocals, drums, bass, other) for remix workflows.",
-        "widgets": {"model": "Stem separation model (e.g. Demucs)."},
+        "widgets": {
+            "model": "Stem separation model (demucs-v4, openunmix-umx, stem-fission-v1-small, …)."
+        },
     },
     "WhisperSTT": {
         "description": "Transcribe speech to text with a Whisper-class STT model.",

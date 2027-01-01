@@ -220,6 +220,7 @@
       "similar_models": [
         "demucs-v4-ht",
         "openunmix-umx",
+        "stem-fission-v1-small",
         "uvr-mdx-net",
         "spleeter-2stems"
       ],
@@ -1058,6 +1059,7 @@
       "similar_models": [
         "openunmix-umx",
         "demucs-v4",
+        "stem-fission-v1-small",
         "uvr-mdx-net"
       ]
     },
@@ -1117,8 +1119,92 @@
       },
       "similar_models": [
         "demucs-v4",
+        "stem-fission-v1-small",
         "spleeter-2stems",
         "demucs-v4-ht"
+      ]
+    },
+    {
+      "id": "stem-fission-v1-small",
+      "status": "published",
+      "trust": "verified",
+      "name": "Stem Fission v1-Small",
+      "description": "Meta 4-stem music source separation (vocals, drums, bass, other). Smallest released checkpoint — MIT code and weights. Real path needs Python 3.11+, torch>=2.11, and first-use Hugging Face download.",
+      "task_types": [
+        "separation"
+      ],
+      "tags": [
+        "stems",
+        "stem-fission",
+        "vocals",
+        "music",
+        "mps"
+      ],
+      "author": "Meta",
+      "license": {
+        "spdx": "MIT",
+        "commercial_ok": true,
+        "attribution_required": false,
+        "confidence": 1.0,
+        "code_spdx": "MIT",
+        "notes": "Inference code (facebookresearch/stem-fission) and Hugging Face weights (facebook/stem-fission) are MIT, Copyright Meta Platforms, Inc. Encoder checkpoints derived from PupuM2D are also MIT (LICENSE_PupuM2D). HF repo is ungated. Keep the MIT notices when redistributing. Weights download at install / first Real render — do not vendor them. Research use: cite Dunn et al., Stem Fission, arXiv:2612.27694."
+      },
+      "vram_gb_estimate": 4,
+      "download_size_mb_estimate": 1775,
+      "compatible_nodes": [
+        "SeparateStems"
+      ],
+      "install": {
+        "python_deps": [
+          {
+            "package": "stem-fission @ git+https://github.com/facebookresearch/stem-fission.git@5f4ab8b5a12427bba01634497e80f1692f2d6693",
+            "version": ""
+          },
+          {
+            "package": "torch",
+            "version": ">=2.11.0"
+          },
+          {
+            "package": "torchaudio",
+            "version": ">=2.11.0"
+          },
+          {
+            "package": "torchcodec",
+            "version": ">=1.0"
+          }
+        ],
+        "verify_imports": [
+          "stem_fission",
+          "torch"
+        ],
+        "dev_stub": false,
+        "weights": [
+          {
+            "url": "https://huggingface.co/facebook/stem-fission/resolve/42d524af9997186360cc6a5dcc227c6100ac178a/stem-fission-v1-Small-encoder-da2aaa09.pt",
+            "filename": "stem-fission-v1-Small-encoder-da2aaa09.pt",
+            "sha256": "da2aaa09c546e89a4cb7329797e0dc8c7430befb42652e62fe184f6b71b3ceee"
+          },
+          {
+            "url": "https://huggingface.co/facebook/stem-fission/resolve/42d524af9997186360cc6a5dcc227c6100ac178a/stem-fission-v1-Small-separator-967e9642.pt",
+            "filename": "stem-fission-v1-Small-separator-967e9642.pt",
+            "sha256": "967e9642af28005e741453542be00846cccb0dbd58bff67c0164514f60ebcef3"
+          }
+        ]
+      },
+      "compute": {
+        "runtimes": [
+          "cpu",
+          "cuda",
+          "mps"
+        ],
+        "requires_cuda": false,
+        "label": "CPU / CUDA / MPS · PyTorch · ~4 GB bf16 CUDA",
+        "memory_note": "CUDA ~4 GB at bf16. Mac MPS and CPU use fp32 and more unified memory. Weights ~1.8 GB."
+      },
+      "similar_models": [
+        "demucs-v4",
+        "openunmix-umx",
+        "spleeter-2stems"
       ]
     },
     {

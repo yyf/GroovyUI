@@ -69,7 +69,13 @@ class SeparateStems(GroovyNode):
     DETERMINISTIC = False
     run_in_worker = True
     PROVENANCE_CLASS = "ai_transformed"
-    COMPATIBLE_MODELS = ["demucs-v4", "demucs-v4-ht", "openunmix-umx", "spleeter-2stems"]
+    COMPATIBLE_MODELS = [
+        "demucs-v4",
+        "demucs-v4-ht",
+        "openunmix-umx",
+        "stem-fission-v1-small",
+        "spleeter-2stems",
+    ]
     RETURN_TYPES = ("AUDIO", "AUDIO", "AUDIO", "AUDIO")
     OUTPUT_NAMES = ("vocals", "drums", "bass", "other")
 

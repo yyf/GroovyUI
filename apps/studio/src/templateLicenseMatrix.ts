@@ -123,6 +123,18 @@ const PUBLIC_TEMPLATE_LICENSE_ROWS: TemplateLicenseRow[] = [
     tone: "safe",
   },
   {
+    id: "shepard-av-illusion",
+    title: "Shepard AV Illusion",
+    models: "— (modular DSP / no AI weights)",
+    licenses: "— (DSP / no AI weights)",
+    impact: "Med",
+    cluster: "Modular teach",
+    commercial: "Safe",
+    conference: "Safe",
+    final: "Commercial Safe",
+    tone: "safe",
+  },
+  {
     id: "rutt-etra-scan",
     title: "Rutt/Etra Scan Processor",
     models: "— (modular DSP / no AI weights)",
@@ -199,10 +211,10 @@ const PUBLIC_TEMPLATE_LICENSE_ROWS: TemplateLicenseRow[] = [
   },
   {
     id: "demucs-vs-openunmix",
-    title: "Demucs vs Open-Unmix — Stem A/B",
-    models: "demucs-v4, openunmix-umx",
+    title: "Demucs vs Open-Unmix vs Stem Fission — Stem A/B",
+    models: "demucs-v4, openunmix-umx, stem-fission-v1-small",
     licenses:
-      "demucs-v4: MIT code / weight license unclear (research lineage); openunmix-umx: MIT",
+      "demucs-v4: MIT code / weight license unclear (research lineage); openunmix-umx: MIT; stem-fission-v1-small: MIT (code + weights + PupuM2D encoder)",
     impact: "Med",
     cluster: "Compare / eval",
     commercial: "Not safe",

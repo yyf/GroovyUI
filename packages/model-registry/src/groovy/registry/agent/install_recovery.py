@@ -82,10 +82,10 @@ def _suggested_fixes(error: str, manifest: ModelManifest | None) -> list[str]:
     if "spleeter" in lowered or "tensorflow" in lowered:
         fixes.append(
             "Spleeter needs TensorFlow + Python <3.12 — skip it on this Mac/venv. "
-            "Install openunmix-umx (PyTorch 4-stem) or demucs-v4 instead."
+            "Install openunmix-umx, stem-fission-v1-small, or demucs-v4 instead."
         )
         if manifest and manifest.id == "spleeter-2stems":
-            fixes.append("Open template Demucs vs Open-Unmix for a Mac-real stem A/B.")
+            fixes.append("Open template Demucs vs Open-Unmix vs Stem Fission for a Mac-real stem A/B.")
     from groovy.registry.runtimes import (
         RUNTIME_PY311_DFN,
         install_runtime_cta,

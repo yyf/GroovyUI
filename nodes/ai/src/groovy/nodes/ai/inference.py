@@ -412,6 +412,7 @@ def separate_stems_audio(
         inference_stub_enabled,
         openunmix_available,
         spleeter_available,
+        stem_fission_available,
     )
 
     if model_id in MODEL_ID_TO_DEMUCS:
@@ -446,6 +447,18 @@ def separate_stems_audio(
             "(Cmd+K) — PyTorch, works on Mac without TensorFlow."
         )
 
+    if model_id in MODEL_ID_TO_STEM_FISSION:
+        if stem_fission_available() and not inference_stub_enabled():
+            from groovy.nodes.ai.backends.stem_fission_runner import separate_pcm_to_stems
+
+            return separate_pcm_to_stems(pcm, sample_rate=sample_rate, model_id=model_id)
+        if inference_stub_enabled():
+            return _separate_stems_stub(pcm, model_id=model_id)
+        raise RuntimeError(
+            "Stem Fission inference is not installed. Install stem-fission-v1-small from Model Browser "
+            "(Cmd+K) — MIT code and weights, smallest checkpoint, CPU / CUDA / MPS."
+        )
+
     if model_id in MODEL_ID_TO_SPLEETER:
         if spleeter_available() and not inference_stub_enabled():
             from groovy.nodes.ai.backends.spleeter_runner import separate_pcm_to_stems
@@ -455,7 +468,7 @@ def separate_stems_audio(
             return _separate_stems_stub(pcm, model_id=model_id)
         raise RuntimeError(
             "Spleeter needs TensorFlow + Python <3.12 — not supported in this venv. "
-            "Install openunmix-umx or demucs-v4 from Model Browser for Real stems, "
+            "Install openunmix-umx, stem-fission-v1-small, or demucs-v4 from Model Browser for Real stems, "
             "or enable Stub for UI demos."
         )
 
@@ -464,6 +477,7 @@ def separate_stems_audio(
 
 MODEL_ID_TO_DEMUCS = {"demucs-v4", "demucs-v4-ht"}
 MODEL_ID_TO_OPENUNMIX = {"openunmix-umx"}
+MODEL_ID_TO_STEM_FISSION = {"stem-fission-v1-small"}
 MODEL_ID_TO_SPLEETER = {"spleeter-2stems"}
 
 
@@ -485,6 +499,15 @@ def _separate_stems_stub(pcm: np.ndarray, *, model_id: str) -> dict[str, np.ndar
             "drums": residual * 0.9,
             "bass": harmonic * 0.25,
             "other": residual * 0.35,
+        }
+    elif model_id in MODEL_ID_TO_STEM_FISSION:
+        harmonic = median_filter(mono, size=21)
+        residual = mono - harmonic * 0.7
+        stem_mono = {
+            "vocals": harmonic * 0.8,
+            "drums": residual * 0.7,
+            "bass": harmonic * 0.2,
+            "other": residual * 0.45,
         }
     else:
         harmonic = median_filter(mono, size=31)

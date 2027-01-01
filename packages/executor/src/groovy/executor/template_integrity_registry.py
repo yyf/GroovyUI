@@ -343,8 +343,8 @@ TEMPLATE_OVERRIDES: dict[str, dict[str, Any]] = {
         "sample_path": "assets/samples/stem_separation_demo.wav",
         "expect_stems_node": "n2",
         "expect_stem_keys": frozenset({"vocals", "drums", "bass", "other"}),
-        "models": ("demucs-v4", "openunmix-umx"),
-        "required_outputs": (("n4", "AUDIO"), ("n5", "AUDIO")),
+        "models": ("demucs-v4", "openunmix-umx", "stem-fission-v1-small"),
+        "required_outputs": (("n4", "AUDIO"), ("n5", "AUDIO"), ("n7", "AUDIO")),
         "spot_check": "ab_compare",
     },
     "stem-lyrics-to-ace": {

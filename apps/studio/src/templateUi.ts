@@ -18,6 +18,7 @@ export const STANDARD_BUNDLED_TEMPLATE_IDS = [
   "podcast-denoise",
   "prompt-modular-synth",
   "rutt-etra-scan",
+  "shepard-av-illusion",
   "shepard-tone",
   "text-to-midi",
   "text-to-video",
@@ -61,6 +62,7 @@ export const FEATURED_BUNDLED_TEMPLATE_IDS = [
   "song-cover-remix",
   "moving-clouds",
   "rutt-etra-scan",
+  "shepard-av-illusion",
   "shepard-tone",
   "spiegel-drums-1975",
   "stable-audio",
@@ -153,6 +155,7 @@ export const TEMPLATE_DOMAIN_BY_ID: Readonly<Record<string, TemplateDomainId>> =
   "prompt-modular-synth": "modular",
   "moving-clouds": "modular",
   "rutt-etra-scan": "modular",
+  "shepard-av-illusion": "modular",
   "shepard-tone": "modular",
 
   "stem-separation": "stems",
@@ -208,6 +211,7 @@ const pickerHiddenNodeTypes = new Set<string>(PICKER_HIDDEN_NODE_TYPES);
  */
 export const STANDARD_MODE_NODE_TYPES = [
   "AutomationApply",
+  "AudioToMIDI",
   "Benchmark",
   "ControlCurve",
   "Denoise",
