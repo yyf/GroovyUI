@@ -5,15 +5,22 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import numpy as np
-import torch
 
 MODEL_ID = "stem-fission-v1-small"
 PRETRAINED_NAME = "v1-Small"
 
 
-def _device_and_dtype() -> tuple[str, torch.dtype]:
+def _torch() -> Any:
+    import torch
+
+    return torch
+
+
+def _device_and_dtype() -> tuple[str, Any]:
+    torch = _torch()
     if torch.cuda.is_available():
         return "cuda", torch.bfloat16
     if getattr(torch.backends, "mps", None) is not None and torch.backends.mps.is_available():
@@ -75,7 +82,7 @@ def separate_pcm_to_stems(
         raise RuntimeError("Stem Fission expects mono or stereo input")
 
     separator = _load_separator()
-    waveform = torch.from_numpy(np.ascontiguousarray(pcm.astype(np.float32)))
+    waveform = _torch().from_numpy(np.ascontiguousarray(pcm.astype(np.float32)))
     stems = separator.separate(waveform, int(sample_rate))
 
     stem_pcm: dict[str, np.ndarray] = {}

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-import torch
 from groovy.nodes.ai.backends.stem_fission_runner import (
     MODEL_ID,
     _fold_channels,
@@ -37,6 +36,8 @@ def test_separate_pcm_rejects_multichannel() -> None:
 
 
 def test_separate_pcm_uses_pretrained_small(monkeypatch: pytest.MonkeyPatch) -> None:
+    torch = pytest.importorskip("torch")
+
     class FakeSeparator:
         def separate(self, waveform, sample_rate):
             assert waveform.shape[0] == 1
